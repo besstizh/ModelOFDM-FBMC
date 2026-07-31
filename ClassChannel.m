@@ -79,15 +79,24 @@
                     cfg.InitTime        = 0; % сброс состояния канала
                     cfg.Seed            = obj.Seed;
 
+                    % Для плоского канала с нулевой задержкой и одним путем
+                    if strcmp(obj.DelayProfile, 'Custom')
+                        cfg.PathDelays       = 0;
+                        cfg.AveragePathGaindB = 0;
+                    end
+
                     % Сохранение исходного Тх-сигнала ДО канала
-                        InstChannelParams.TxSignal = InData;
+                    InstChannelParams.TxSignal = InData;
     
                     InData = InData.';
-                    FadeSignal = lteFadingChannel(cfg, InData);
+                    [FadeSignal, ChInfo] = lteFadingChannel(cfg, InData);
+                    d = ChInfo.ChannelFilterDelay;
+                    FadeSignal = [FadeSignal(d+1 : end); zeros(d, 1)];
+
                     InData     = FadeSignal.';
 
                     % Сохранение сигнала до того, как он прошел через шум
-                        InstChannelParams.FadedSignal = FadeSignal.';
+                    InstChannelParams.FadedSignal = FadeSignal.';
                 end
 
             % Считаем мощность сигнала                

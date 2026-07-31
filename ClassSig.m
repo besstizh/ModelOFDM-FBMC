@@ -27,8 +27,12 @@ classdef ClassSig < handle
         DataAmpOnPilotSym;
 
         % Непосрественно для FBMC
-        FilterTaps;      % отчеты прототипного фильтра, длина M * NumFFT
-        FrameLenSamples; % общая длина FBMC-кадра в отсчетах: (K + M - 1) * NumFFT
+        % Отсчеты прототипного фильтра, длина M * NumFFT
+        FilterTaps;     
+        % Общая длина FBMC-кадра в отсчетах: (K + M - 1) * NumFFT
+        FrameLenSamples; 
+        % Полка собственной интерференции фильтра
+        SelfInterfVar = [];  
     end
     methods
         function obj = ClassSig(Params, LogLanguage) % Конструктор
@@ -96,6 +100,10 @@ classdef ClassSig < handle
                     obj.FilterTaps      = obj.loadFilter();
                     obj.FrameLenSamples = ...
                         (obj.LenFrame + obj.OverlapFactor - 1) * obj.NumFFT;
+
+                    if ~obj.isTransparent
+                        obj.SelfInterfVar = obj.calibrateSelfInterf();
+                    end
                 else
                     obj.OverlapFactor   = 1;
                     obj.PrototypeFilter = '';
@@ -120,22 +128,48 @@ classdef ClassSig < handle
                 end
         end
 
-        function [OutData, NoiseVar] = StepRx(obj, InData, NoiseVarIn)
+        function [OutData, NoiseVar] = StepRx(obj, InData, NoiseVarIn, H)
             if obj.isTransparent
                 OutData = InData;
                 return
             end
 
+            % H - оценка канала на поднесущих данных [NumSC x LenFrame]
+            % Если не передается, то H = 1
+                if nargin < 4 || isempty(H)
+                    H = ones(obj.NumSC, obj.LenFrame);
+                end
+
             % Разветвление на тип сигнала 
              if strcmp(obj.WaveformType, 'FBMC')
                  GridFD = obj.fbmcToGrid(InData);
+
+                 % Поканальная эквализация на сетке 
+                 % Так как у FBMC нет ЦП, то эквализация выполняется на
+                 % сетке после fmbcToGrid, а не во временной области
+                 %
+                 % Первое тестирование: 
+                 % Если H = 1, то AWGN меняться не должен
+                 scIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
+                 GridFD(scIdx, :) = GridFD(scIdx, :) ./ H;
+                 NoiseVarIn       = NoiseVarIn ./ (abs(H).^2) + obj.SelfInterfVar;
              else
                  GridFD = obj.ofdmToGrid(InData);
+                 % У OFDM эквализация выполнена до StepRx
              end 
 
              % Общая для FBMC, OFDM часть
                 [OutData, NoiseVar] = obj.extractDataFromGrid(GridFD, NoiseVarIn);
         end
+
+        % Перевод временного сигнала в частотную сетку [NumFFT x LenFrame]
+            function GridFD = toGrid(obj, InData)
+                if strcmp(obj.WaveformType, 'FBMC')
+                    GridFD = obj.fbmcToGrid(InData);
+                else
+                    GridFD = obj.ofdmToGrid(InData);
+                end
+            end
     end
 
     methods (Access = private)
@@ -216,6 +250,26 @@ classdef ClassSig < handle
                 idx    = offset + 1 : offset + M*N;
                 Frame(idx) = Frame(idx) + fbmcSym.';
             end
+        end
+
+        function v = calibrateSelfInterf(obj)
+            % Полка собственной интерференции прототипного фильтра 
+            % Зависит только непосредственно самого фильтра и приемника
+            % Вычисляется перед главным циклом 
+
+            NumDC = obj.CutNumDCperSym * length(obj.pilotFlags) + ...
+                obj.NumSC * (obj.LenFrame - length(obj.pilotFlags));
+
+            % Известные QPSK-символы единичной средней мощности 
+            txSyms = ((2*randi([0 1], NumDC, 1) - 1) + ...
+                1i *  (2*randi([0 1], NumDC, 1) - 1) ) / sqrt(2);
+
+            frame = obj.StepTx(txSyms);
+            Grid = obj.fbmcToGrid(frame);
+            rxSyms = obj.extractDataFromGrid(Grid, ...
+                ones(obj.NumSC, obj.LenFrame));
+
+            v = mean(abs(rxSyms - txSyms).^2);
         end
         
         function taps = loadFilter(obj)

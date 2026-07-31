@@ -1,5 +1,5 @@
- function Main(FirstParamsNum, Step4ParamsNum, LogLanguage)
-   %
+function Main(FirstParamsNum, Step4ParamsNum, LogLanguage)
+%
 % √лавный запускаемый файл модели
 %   ¬ходных переменных может быть 0, 1, 2 или 3. «начени€ по умолчанию:
 %       FirstParamsNum = 1;
@@ -156,13 +156,25 @@ function Objs = LoopFun(inObjs, Ruler, WorkerNum)
                 if strcmp(Objs.Channel.Type, 'Fading')
                     Frame.H = Objs.ChEstimator.Step(...
                         Frame.RxSignal, InstChannelParams);
-                    
-                    [Frame.EqSignal, InstChannelParams.NoiseVar]  = ...
-                        Objs.Equalizer.Step(...
-                        Frame.RxSignal, Frame.H, InstChannelParams.NoiseVar ...
-                        );
+
+                    if strcmp(Objs.Sig.WaveformType, 'FBMC')
+                        % FBMC экализаци€ на сетке внурти StepRx, временной
+                        % сигнал не задействуетс€ 
+                        Frame.EqSignal = Frame.RxSignal;
+                        InstChannelParams.NoiseVar = ...
+                            InstChannelParams.NoiseVar * ...
+                            ones(Objs.Sig.NumSC, Objs.Sig.LenFrame);
+                    else
+                        % OFDM эквализаци€ во временной области
+                        [Frame.EqSignal, InstChannelParams.NoiseVar]  = ...
+                            Objs.Equalizer.Step(           ...
+                                Frame.RxSignal, Frame.H,   ...
+                                InstChannelParams.NoiseVar ...
+                            );
+                    end
                 else
                     Frame.EqSignal = Frame.RxSignal;
+                    Frame.H = ones(Objs.Sig.NumSC, Objs.Sig.LenFrame);
                     InstChannelParams.NoiseVar = InstChannelParams.NoiseVar * ...
                         ones(Objs.Sig.NumSC, Objs.Sig.LenFrame);
                 end
@@ -171,7 +183,8 @@ function Objs = LoopFun(inObjs, Ruler, WorkerNum)
                 % ќбработка прин€того сигнала - вычисление модул€ционных
                 % символов
                     [Frame.RxModSymbols, InstChannelParams.NoiseVar] = ...
-                        Objs.Sig.StepRx(Frame.EqSignal, InstChannelParams.NoiseVar);
+                        Objs.Sig.StepRx(Frame.EqSignal, ...
+                        InstChannelParams.NoiseVar, Frame.H);
 
                 % ƒемодул€ци€
                     Frame.RxIntData    = Objs.Mapper.StepRx( ...

@@ -1,6 +1,7 @@
 classdef ClassChEstimator < handle
     properties (SetAccess = private)
         isTransparent;
+        Sig;
         Type;
         NumFFT;
         NumSC;
@@ -23,6 +24,7 @@ classdef ClassChEstimator < handle
         function obj = ClassChEstimator(Params, Objs, LogLanguage)
             ChEstimator       = Params.ChEstimator;
             obj.isTransparent = ChEstimator.isTransparent;
+            obj.Sig           = Objs.Sig;
             obj.Type          = ChEstimator.Type;
             obj.NumFFT        = Objs.Sig.NumFFT;
             obj.NumSC         = Objs.Sig.NumSC;
@@ -63,6 +65,16 @@ classdef ClassChEstimator < handle
 
     methods (Access = private)
         function H = estimateIdeal(obj, FadedSignal, TxSignal)
+            % FBMC: оценка на сетке через отношение сеток 
+            if strcmp(obj.Sig.WaveformType, 'FBMC')
+                FadedGrid = obj.Sig.toGrid(FadedSignal);
+                TxGrid    = obj.Sig.toGrid(TxSignal);
+                scIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
+                H = FadedGrid(scIdx, :) ./ TxGrid(scIdx, :); % [NumSC x LenFrame]
+                return;
+            end
+            
+            % Идеальняа оценка для OFDM 
             TxFrame    = reshape(TxSignal(:), ... 
                 obj.NumFFT + obj.LenCP, obj.LenFrame);
             FadedFrame = reshape(FadedSignal(:), ... 
@@ -83,9 +95,17 @@ classdef ClassChEstimator < handle
         end
 
         function H = estimatePilots(obj, RxSignal)
-            % Собираю кадр 
-                RxFrame = reshape(RxSignal(:), ...
-                    obj.NumFFT + obj.LenCP, obj.LenFrame);
+            % Логическая переменная типа сигнала
+                isFBMC = strcmp(obj.Sig.WaveformType, 'FBMC');
+
+            % Получаю частотную сетку 
+                if isFBMC
+                    RxGrid = obj.Sig.toGrid(RxSignal); % [NumFFT x LenFrame]
+                else
+                    % Собираю кадр OFDM
+                    RxFrame = reshape(RxSignal(:), ...
+                        obj.NumFFT + obj.LenCP, obj.LenFrame);
+                end
 
             % Выделяю активные поднесущие
                 activeIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
@@ -102,9 +122,14 @@ classdef ClassChEstimator < handle
                 for ps = 1 : NumPilotSyms
                     symIdx = obj.pilotFlags(ps);
 
-                    % FFT принятного пилотного символа
-                        Sym   = RxFrame(obj.LenCP + 1 : end, symIdx);
-                        fdSym = fftshift( fft(Sym) ) / sqrt(obj.NumFFT);
+                    % Частотный спектр пилотного символа 
+                        if isFBMC
+                            fdSym = RxGrid(:, symIdx);
+                        else
+                            % FFT принятного пилотного символа для OFDM
+                            Sym   = RxFrame(obj.LenCP + 1 : end, symIdx);
+                            fdSym = fftshift( fft(Sym) ) / sqrt(obj.NumFFT);
+                        end
                         fdAct = fdSym(activeIdx);
 
                     % Определяю позиции пилотов и переданные значения
