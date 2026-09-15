@@ -184,6 +184,28 @@ function Sig = SetParamsSig(inSig, ParamsNumber, ...
             % Имя прототипного фильтра
                 if ~isfield(Sig, 'PrototypeFilter')
                     Sig.PrototypeFilter = 'IOTA';
+                else
+                    % Проверка корректности введеных значений 
+                    allowedFilters = ...
+                        {'IOTA', 'Case-A', 'Case-B', 'Case-C', 'Custom'};
+                    if ~ismember(Sig.PrototypeFilter, allowedFilters)
+                        error('SetParams:PrototypeFilter', ...
+                            'Unknown PrototypeFilter "%s". Allowed: %s', ...
+                            Sig.PrototypeFilter, strjoin(allowedFilters, ', '));
+                    end
+                end
+            % Коэффициенты Custom-фильтра 
+                if ~isfield(Sig, 'CustomCoeffs')
+                    Sig.CustomCoeffs = [];
+                end
+                if strcmp(Sig.PrototypeFilter, 'Custom')
+                    cc = Sig.CustomCoeffs;
+                    if isempty(cc) || ~isnumeric(cc) || ~isvector(cc)
+                        error('SetParams:CustomCoeffs', ...
+                            ['PrototypeFilter=Custom requires ' ...
+                            'Sig.CustomCoeffs as a non-empty numeric ' ...
+                            'vector.']);
+                    end
                 end
         end
 

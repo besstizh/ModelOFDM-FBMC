@@ -11,6 +11,7 @@ classdef ClassSig < handle
         WaveformType;
         OverlapFactor;   % M 
         PrototypeFilter; % имя фильтра
+        CustomCoeffs;
         LogLanguage;
     end
     properties (SetAccess = private) % Вычисляемые переменные
@@ -97,6 +98,7 @@ classdef ClassSig < handle
                 if strcmp(obj.WaveformType, 'FBMC')
                     obj.OverlapFactor   = Sig.OverlapFactor;
                     obj.PrototypeFilter = Sig.PrototypeFilter;
+                    obj.CustomCoeffs    = Sig.CustomCoeffs;
                     obj.FilterTaps      = obj.loadFilter();
                     obj.FrameLenSamples = ...
                         (obj.LenFrame + obj.OverlapFactor - 1) * obj.NumFFT;
@@ -273,51 +275,65 @@ classdef ClassSig < handle
         end
         
         function taps = loadFilter(obj)
+        % Выбор коэффициентов конкретного импульса 
             switch obj.PrototypeFilter
                 case 'IOTA'
-                    taps = obj.generateIOTA();
+                    center   = 1;
+                    oneSided = [-0.875450, 0.481361, -0.163639, 0.0343042, ...
+                                0.013840, -0.019876, 0.016883, -0.007068, ...
+                                0.002515, 0.000209];
+        
+                case 'Case-A'
+                    center   = 1;
+                    oneSided = [-0.9374,  0.6298, -0.2550,  0.0070,  0.1971, ...
+                                -0.1752,  0.0615,  0.0069, -0.1145,  0.0778, ...
+                                -0.0137, -0.0132,  0.0618, -0.0350];
+        
+                case 'Case-B'
+                    center   = 1;
+                    oneSided = [-0.9602,  0.6370, -0.2413,  0.0130,  0.2193, ...
+                                -0.1923,  0.0458, -0.0102, -0.1252,  0.0930, ...
+                                 0.0135,  0.0056,  0.0504, -0.0505];
+
+                case 'Case-C'
+                    center   = 1;
+                    oneSided = [-0.9930,  0.6383, -0.1840,  0.0091,  0.1905, ...
+                                -0.2031,  0.0005, -0.0101, -0.0664,  0.1107, ...
+                                 0.0443,  0.0156,  0.0042, -0.0555];
+
+                case 'Custom'
+                    center   = obj.CustomCoeffs(1);
+                    oneSided = obj.CustomCoeffs(2:end);
+        
                 otherwise
-                    error('PrototypeFilter: %s', obj.PrototypeFilter);
+                    error ('ClassSig:loadFilter', ...
+                        'Unknown PrototypeFilter: %s', obj.PrototypeFilter);
             end
+
+            taps = obj.buildPrototype(oneSided, center);
         end
 
-        function taps = generateIOTA(obj)
+        function taps = buildPrototype(obj, oneSided, center)
+        % Функция выполняет построения иимпульса по коэффициентам на входе
             M = obj.OverlapFactor;
             N = obj.NumFFT;
+            
+            % Переход к симметричному набору коэффициентов 
+                Hk = [fliplr(oneSided), center, oneSided];
+            
+            % Центр спектра длины N*M
+                Lpad = N*M/2 - numel(oneSided);
+                Sp   = [zeros(1, Lpad), Hk, zeros(1, Lpad - 1)];
+            
+            % Формирование импульса
+                Pulse = ifft(ifftshift(Sp));
 
-            % % Односторонние коэффициенты IOTA
-            %     HkOneSided = [-0.875450, 0.481361, -0.163639, 0.0343042, ...
-            %           0.013840, -0.019876, 0.016883, -0.007068, ...
-            %           0.002515, 0.000209];
+            % Центрирование импульса 
+                Pulse = fftshift(Pulse);
 
-                HkOneSided = [     9.9975556751297368e-01   ...
-                    6.5920965840958623e-01  -1.1841742623999482e-01   ...
-                    1.6741167183333790e-02   7.3290399681881654e-02  ...
-                    -1.7314088694931531e-01  -8.0718159213293630e-03  ...
-                    -5.9276750624914750e-03   5.6762577289995501e-02];
-
-            % Полный симметричный набор 
-                Hk = [ fliplr(HkOneSided),   1.0128740774848271e+00  , ...
-                    HkOneSided ];
-
-            % Размещение коэффициентов в центре спектра длины M*N с нулями 
-                Lpad = N*M/2 - length( HkOneSided );
-                Sp = [ zeros(1, Lpad), Hk, zeros(1, Lpad - 1) ];
-                
-            % IFFT
-                Pulse = ifft( ifftshift( Sp ) );
-
-            % Центрирование импульса
-                [~, pk] = max(abs(Pulse));
-                Pulse = circshift(Pulse, round(M*N/2) - pk);
-
-            % Перевод в столбец
+            % Перевод в столбец и нормировка 
                 Pulse = Pulse(:);
-
-            % Нормировка
-                Pulse = Pulse / norm( Pulse ) * sqrt(M * N);
-
-            taps = Pulse;
+                taps = Pulse / norm( Pulse ) * sqrt(M * N);
         end
 
         function GridFD = ofdmToGrid(obj, InData)
