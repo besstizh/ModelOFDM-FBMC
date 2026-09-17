@@ -131,14 +131,11 @@ fpk    = zeros(size(filters, 1), 1);
 figure; hold on; grid on; 
 
 for i = 1:size(filters, 1)
-    [fSC, HdB, contain] = PrototypeSpectrum(filters{i,2}, M, N);
+    [fSC, HdB] = PrototypeSpectrum(filters{i,2}, M, N);
     names(i)  = filters{i, 1};
     mlw(i)    = MainlobeWidth(fSC, HdB); 
     [oob(i), fpk(i)] = SidelobeLevel(fSC, HdB, mlw(i)/2);
     fCross(i) = SpectrumCrossLevel(fSC, HdB, lvlDB); 
-    if contain > 1e-3
-        warning('%s: импульс не локализован', filters{i,1});
-    end
     % keep = fSC>=0;
     plot(fSC, HdB, 'Color', colors(i, :), ... % (keep)
         'DisplayName', filters{i,1}, 'LineWidth', 1.2);

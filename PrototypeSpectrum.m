@@ -1,4 +1,4 @@
-function [fSC, HdB, contain] = PrototypeSpectrum(coeffs, ...
+function [fSC, HdB] = PrototypeSpectrum(coeffs, ...
                                                  OverlapFactor, ...
                                                  NumFFT, ...
                                                  OversamplingFactor)
@@ -14,7 +14,6 @@ function [fSC, HdB, contain] = PrototypeSpectrum(coeffs, ...
 %   Выходные аргументы: 
 %       fSC     - частотная ось в масштабе поднесущих
 %       HdB     - АЧХ в дБ
-%       contain - коэффициент утечки энергии 
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -40,17 +39,17 @@ function [fSC, HdB, contain] = PrototypeSpectrum(coeffs, ...
     sampleIdx = (0 : WindowLen-1).';
 
     % Центрирование по энергии
+    % Энергия
     Energy     = abs(Pulse(:)).^2;
+    % Оценка центра масс
     MeanPhase  = angle(sum(Energy .* exp(1j*2*pi*sampleIdx/WindowLen)));
-    EnergyCenterIdx = mod(round(MeanPhase/(2*pi) * WindowLen), WindowLen); 
+    % Перевод фаз в индекс массива
+    EnergyCenterIdx = mod(round(MeanPhase/(2*pi) * WindowLen), WindowLen);
+    % Сдвиг к максимуму
     Pulse      = circshift(Pulse(:), round(WindowLen/2) - EnergyCenterIdx); 
     Pulse      = Pulse(:) / norm(Pulse) * sqrt(OverlapFactor*NumFFT);
 
-    % Проверка локализации 
-    contain = max(abs(Pulse([1 end]))) / max(abs(Pulse));
-
     % Построение спектра
-    % LenSp = OverlapFactor * NumFFT;
     Padded = [Pulse; zeros(WindowLen*(OversamplingFactor-1), 1)]; 
     H     = fftshift(fft(Padded));
     HdB   = 20*log10(abs(H) / max(abs(H)));

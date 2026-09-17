@@ -387,37 +387,37 @@
 % Common.SaveFileName     = 'fbmc_epa5_case_a';
 % % End of Params
 
-Mapper.isTransparent      = false;
-Mapper.ModulationOrder    = 16;
-Mapper.DecisionMethod     = 'Approximate log-likelihood ratio';
-
-Encoder.isTransparent     = false;
-
-Interleaver.isTransparent = false;
-
-Channel.isTransparent     = false;
-Channel.Type              = 'Fading';
-Channel.FadingType       = 'EVA';
-Channel.DopplerFreq       = 70;
-
-ChEstimator.isTransparent = false;
-Equalizer.isTransparent   = true;
-
-Sig.WaveformType          = 'FBMC';
-Sig.OverlapFactor         = 4;
-Sig.PrototypeFilter       = 'Case-B';
-
-BER.h2dBInit           = -1;
-BER.h2dBInitStep       = 0.1; %0.5;
-BER.h2dBMaxStep        = 0.1; %1;
-BER.h2dBMinStep        = 0.1;
-
-BER.h2dBMax            = 15;
-Common.NumWorkers       = 6;
-Common.NumOneIterFrames = 120;
-Common.SaveDirName      = 'fbmc_diff_pulses_eva70';
-Common.SaveFileName     = 'fbmc_eva70_case_b';
-% End of Params
+% Mapper.isTransparent      = false;
+% Mapper.ModulationOrder    = 16;
+% Mapper.DecisionMethod     = 'Approximate log-likelihood ratio';
+% 
+% Encoder.isTransparent     = false;
+% 
+% Interleaver.isTransparent = false;
+% 
+% Channel.isTransparent     = false;
+% Channel.Type              = 'Fading';
+% Channel.FadingType       = 'EVA';
+% Channel.DopplerFreq       = 70;
+% 
+% ChEstimator.isTransparent = false;
+% Equalizer.isTransparent   = true;
+% 
+% Sig.WaveformType          = 'FBMC';
+% Sig.OverlapFactor         = 4;
+% Sig.PrototypeFilter       = 'Case-B';
+% 
+% BER.h2dBInit           = -1;
+% BER.h2dBInitStep       = 0.1; %0.5;
+% BER.h2dBMaxStep        = 0.1; %1;
+% BER.h2dBMinStep        = 0.1;
+% 
+% BER.h2dBMax            = 15;
+% Common.NumWorkers       = 6;
+% Common.NumOneIterFrames = 120;
+% Common.SaveDirName      = 'fbmc_diff_pulses_eva70';
+% Common.SaveFileName     = 'fbmc_eva70_case_b';
+% % End of Params
 
 % Mapper.isTransparent      = false;
 % Mapper.ModulationOrder    = 16;
@@ -685,4 +685,158 @@ Common.SaveFileName     = 'fbmc_eva70_case_b';
 % Common.NumOneIterFrames = 120;
 % Common.SaveDirName      = 'fbmc_diff_pulses';
 % Common.SaveFileName     = 'ofdm_epa5';
+% % End of Params
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+% For watch scatterplot
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% % FBMC IOTA
+% Mapper.isTransparent      = false;
+% Mapper.ModulationOrder    = 16;
+% Mapper.DecisionMethod     = 'Approximate log-likelihood ratio';
+% 
+% Encoder.isTransparent     = true;
+% 
+% Interleaver.isTransparent = true;
+% 
+% Channel.isTransparent     = true;
+% 
+% ChEstimator.isTransparent = false;
+% Equalizer.isTransparent   = true;
+% 
+% Sig.WaveformType          = 'FBMC';
+% Sig.OverlapFactor         = 4;
+% Sig.PrototypeFilter       = 'IOTA';
+% 
+% BER.h2dBInit           = -1;
+% BER.h2dBInitStep       = 0.1; %0.5;
+% BER.h2dBMaxStep        = 0.1; %1;
+% BER.h2dBMinStep        = 0.1;
+% 
+% BER.h2dBMax            = 15;
+% Common.NumWorkers       = 1;
+% Common.NumOneIterFrames = 120;
+% Common.SaveDirName      = 'fbmc_diff_pulses';
+% Common.SaveFileName     = 'fbmc_iota';
+% % End of Params
+
+% FBMC Custom g = 2, МКПК = 0.04
+Mapper.isTransparent      = false;
+Mapper.ModulationOrder    = 16;
+Mapper.DecisionMethod     = 'Approximate log-likelihood ratio';
+
+Encoder.isTransparent     = true;
+Interleaver.isTransparent = true;
+Channel.isTransparent     = true;
+ChEstimator.isTransparent = true;
+Equalizer.isTransparent   = true;
+
+Sig.WaveformType          = 'FBMC';
+Sig.OverlapFactor         = 4;
+Sig.PrototypeFilter       = 'Custom';
+Sig.CustomCoeffs = [  9.9945009538109997e-01   1.0388638995811135e+00   6.3067598389499646e-01  -1.9859948552284550e-02   1.6902739486466482e-02  -1.8514078900190342e-02  -1.4977271876228807e-01   3.7481695189771126e-03   1.0787049013006936e-03   3.2499628026708355e-03   8.8782472392610369e-03];
+
+BER.h2dBInit           = -1;
+BER.h2dBInitStep       = 0.1; %0.5;
+BER.h2dBMaxStep        = 0.1; %1;
+BER.h2dBMinStep        = 0.1;
+
+BER.h2dBMax            = 15;
+Common.NumWorkers       = 1;
+Common.NumOneIterFrames = 120;
+Common.SaveDirName      = 'fbmc_diff_pulses';
+Common.SaveFileName     = 'fbmc_epa5_g2_cpc_0.04';
+% End of Params
+
+% % FBMC A
+% Mapper.isTransparent      = false;
+% Mapper.ModulationOrder    = 16;
+% Mapper.DecisionMethod     = 'Approximate log-likelihood ratio';
+% 
+% Encoder.isTransparent     = true;
+% 
+% Interleaver.isTransparent = true;
+% 
+% Channel.isTransparent     = true;
+% 
+% ChEstimator.isTransparent = false;
+% Equalizer.isTransparent   = true;
+% 
+% Sig.WaveformType          = 'FBMC';
+% Sig.OverlapFactor         = 4;
+% Sig.PrototypeFilter       = 'Case-A';
+% 
+% BER.h2dBInit           = -1;
+% BER.h2dBInitStep       = 0.1; %0.5;
+% BER.h2dBMaxStep        = 0.1; %1;
+% BER.h2dBMinStep        = 0.1;
+% 
+% BER.h2dBMax            = 15;
+% Common.NumWorkers       = 1;
+% Common.NumOneIterFrames = 120;
+% Common.SaveDirName      = 'fbmc_diff_pulses';
+% Common.SaveFileName     = 'fbmc_iota';
+% % End of Params
+
+% % FBMC B
+% Mapper.isTransparent      = false;
+% Mapper.ModulationOrder    = 16;
+% Mapper.DecisionMethod     = 'Approximate log-likelihood ratio';
+% 
+% Encoder.isTransparent     = true;
+% 
+% Interleaver.isTransparent = true;
+% 
+% Channel.isTransparent     = true;
+% 
+% ChEstimator.isTransparent = true;
+% Equalizer.isTransparent   = true;
+% 
+% Sig.WaveformType          = 'FBMC';
+% Sig.OverlapFactor         = 4;
+% Sig.PrototypeFilter       = 'Case-B';
+% 
+% BER.h2dBInit           = -1;
+% BER.h2dBInitStep       = 0.1; %0.5;
+% BER.h2dBMaxStep        = 0.1; %1;
+% BER.h2dBMinStep        = 0.1;
+% 
+% BER.h2dBMax            = 15;
+% Common.NumWorkers       = 1;
+% Common.NumOneIterFrames = 120;
+% Common.SaveDirName      = 'fbmc_diff_pulses';
+% Common.SaveFileName     = 'fbmc_iota';
+% % End of Params
+
+% % FBMC C
+% Mapper.isTransparent      = false;
+% Mapper.ModulationOrder    = 16;
+% Mapper.DecisionMethod     = 'Approximate log-likelihood ratio';
+% 
+% Encoder.isTransparent     = true;
+% 
+% Interleaver.isTransparent = true;
+% 
+% Channel.isTransparent     = true;
+% 
+% ChEstimator.isTransparent = false;
+% Equalizer.isTransparent   = true;
+% 
+% Sig.WaveformType          = 'FBMC';
+% Sig.OverlapFactor         = 4;
+% Sig.PrototypeFilter       = 'Case-C';
+% 
+% BER.h2dBInit           = -1;
+% BER.h2dBInitStep       = 0.1; %0.5;
+% BER.h2dBMaxStep        = 0.1; %1;
+% BER.h2dBMinStep        = 0.1;
+% 
+% BER.h2dBMax            = 15;
+% Common.NumWorkers       = 1;
+% Common.NumOneIterFrames = 120;
+% Common.SaveDirName      = 'fbmc_diff_pulses';
+% Common.SaveFileName     = 'fbmc_iota';
 % % End of Params
