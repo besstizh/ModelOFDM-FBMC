@@ -21,6 +21,10 @@ function Main(FirstParamsNum, Step4ParamsNum, LogLanguage)
         clc;
         close all;
 
+    % Добваление путей
+        addpath('Classes');
+        addpath('Functions');
+
     % Проверим количество входных переменных
         if ~(nargin >= 0 && nargin <= 3)
             error(['Количество входных переменных Main должно быть ', ...
