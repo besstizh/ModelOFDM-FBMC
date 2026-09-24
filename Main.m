@@ -147,11 +147,13 @@ function Objs = LoopFun(inObjs, Ruler, WorkerNum)
                 % Генерирование сигнала
                     Frame.TxSignal     = Objs.Sig.StepTx( ...
                         Frame.TxModSymbols);
+                % Расчет PAPR
+                    Objs.Stat.CalcPAPR(Frame.TxSignal);
 
             % Канал
                 [Frame.RxSignal, InstChannelParams] = Objs.Channel.Step(...
                     Frame.TxSignal, Ruler.h2dB);
-
+                
             % Оценка канала и эквалайзер
                 if strcmp(Objs.Channel.Type, 'Fading')
                     Frame.H = Objs.ChEstimator.Step(...
@@ -185,15 +187,12 @@ function Objs = LoopFun(inObjs, Ruler, WorkerNum)
                     [Frame.RxModSymbols, InstChannelParams.NoiseVar] = ...
                         Objs.Sig.StepRx(Frame.EqSignal, ...
                         InstChannelParams.NoiseVar, Frame.H);
-
                 % Демодуляция
                     Frame.RxIntData    = Objs.Mapper.StepRx( ...
                         Frame.RxModSymbols, InstChannelParams);
-
                 % Обратное перемешивание
                     Frame.RxEncData    = Objs.Interleaver.StepRx( ...
                         Frame.RxIntData);
-
                 % Декодирование кодом, исправляющим ошибки
                     Frame.RxData       = Objs.Encoder.StepRx( ...
                         Frame.RxEncData);

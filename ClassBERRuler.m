@@ -53,6 +53,7 @@ classdef ClassBERRuler < handle
         NumTrFrames;
         NumErBits;
         NumErFrames;
+        PAPRs;
     end
     properties (SetAccess = private) % Параметры, используемые для перехода
     % между состояниями расчёта кривой помехоустойчивости, лог и полные
@@ -147,6 +148,7 @@ classdef ClassBERRuler < handle
                 obj.NumTrFrames = 0;
                 obj.NumErBits   = 0;
                 obj.NumErFrames = 0;
+                obj.PAPRs       = [];
 
             % Инициализация параметров, используемых для перехода между
             % состояниями расчёта кривой помехоустойчивости
@@ -235,6 +237,8 @@ classdef ClassBERRuler < handle
                         Objs{k}.Stat.NumErBits;
                     obj.NumErFrames(end) = obj.NumErFrames(end) + ...
                         Objs{k}.Stat.NumErFrames;
+
+                    obj.PAPRs = [obj.PAPRs; Objs{k}.Stat.PAPRs(:)];
                     
                     Objs{k}.Stat.Reset();
                 end
@@ -577,6 +581,7 @@ classdef ClassBERRuler < handle
             Res.NumTrBits   = obj.NumTrBits;
             Res.NumErFrames = obj.NumErFrames;
             Res.NumTrFrames = obj.NumTrFrames;
+            Res.PAPRs       = obj.PAPRs;
             save(obj.FullSaveFileName, 'Res', 'Params');
         end
         function StartParallel(obj)
