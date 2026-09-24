@@ -30,9 +30,9 @@ classdef ClassStat < handle
                 obj.NumErFrames = obj.NumErFrames + sign(Buf);
         end
         function CalcPAPR(obj, txFrameSignal)
-        % Пик-фактор временного сигнала кадра, дБ
-            pwr = abs(txFrameSignal(:).^2);
-            obj.PAPRs(end+1) = 10*log10(max(pwr) / mean(pwr));
+            % Пик-фактор временного сигнала кадра, дБ
+                pwr = abs(txFrameSignal(:).^2);
+                obj.PAPRs(end+1) = 10*log10(max(pwr) / mean(pwr));
         end
         function Reset(obj)
             obj.NumTrBits   =  0;
