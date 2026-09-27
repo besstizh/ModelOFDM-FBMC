@@ -329,6 +329,8 @@ classdef ClassSig < handle
                 Pulse = ifft(ifftshift(Sp));
 
             % Центрирование импульса 
+                % [~, pk] = max(abs(Pulse));
+                % Pulse = circshift(Pulse, round(M*N/2) - pk);
                 Pulse = fftshift(Pulse);
 
             % Перевод в столбец и нормировка 
