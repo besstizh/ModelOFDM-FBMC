@@ -13,11 +13,12 @@
 
 %% Сверточное кодирование
     Mapper.ModulationOrder    = 16;
+    Encoder.Type              = 'Turbo';
 
     Mapper.isTransparent      = false;
     Encoder.isTransparent     = false;
     Interleaver.isTransparent = false;
-    Channel.isTransparent     = false;
+    Channel.isTransparent     = true;
     ChEstimator.isTransparent = true;
     Equalizer.isTransparent   = true;
 
@@ -36,7 +37,7 @@
 
     Common.NumWorkers       = 6;
     Common.NumOneIterFrames = 120;
-    Common.SaveDirName      = 'fbmc_awgn';
+    Common.SaveDirName      = 'fbmc_awgnnnn';
     Common.SaveFileName     = 'fbmc_awgn_qam16_conv_enc_TEMP';
     % End of Params
 % 

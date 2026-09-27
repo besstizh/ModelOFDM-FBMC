@@ -52,12 +52,39 @@ function Params = CalcAndCheckParams(inParams, LogLanguage)
             ( Params.Sig.NumFFT / (Params.Sig.NumFFT + Params.Sig.LenCP) );
 % Вычисляемые параметры Encoder 
     if ~Params.Encoder.isTransparent
-        % Количество бит на входе кодера за один кадр 
-            Params.Encoder.NumBitsPerFrame = ...
-                round(Params.Sig.NumBits4DC * Params.Encoder.R);
+        if strcmp(Params.Encoder.Type, 'Conv')
+            % Количество бит на входе кодера за один кадр 
+                Params.Encoder.NumBitsPerFrame = ...
+                    round(Params.Sig.NumBits4DC * Params.Encoder.R);
 
-        % Длина потока после lteConvolutionalEncode — нужна декодеру
-            Params.Encoder.LenEncBits = Params.Encoder.NumBitsPerFrame * 3;
+            % Длина потока после lteConvolutionalEncode — нужна декодеру
+                Params.Encoder.LenEncBits      = ...
+                    Params.Encoder.NumBitsPerFrame * 3;
+        else % Турбо-кодирование
+            % Валидные размеры турбо-интерливера LTE
+                validK = [40:8:512, 528:16:1024, ...
+                          1056:32:2048, 2112:64:6144];
+
+            % Наименьший делитель размера кадра, дающий K <= 6144
+                Cmin = ceil(round(Params.Sig.NumBits4DC * ...
+                    Params.Encoder.R) / max(validK));
+                C = Cmin;
+                while mod(Params.Sig.NumBits4DC, C) ~= 0
+                    C = C + 1;
+                end
+            
+            % Длина сегмента
+                SegCodedLen = Params.Sig.NumBits4DC / C;
+                Ktarget     = round(SegCodedLen * Params.Encoder.R);
+                [~, iK]     = min(abs(validK - Ktarget));
+
+            % Сохранение параметров сегментации
+                Params.Encoder.NumSegments     = C;
+                Params.Encoder.SegCodedLen     = SegCodedLen;
+                Params.Encoder.SegInfoLen      = validK(iK);
+                Params.Encoder.SegMotherLen    = 3 * (validK(iK) + 4);
+                Params.Encoder.NumBitsPerFrame = C * validK(iK);
+        end
     else
         Params.Encoder.NumBitsPerFrame = Params.Sig.NumBits4DC;
     end

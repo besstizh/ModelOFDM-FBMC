@@ -64,6 +64,25 @@ function Encoder = SetParamsEncoder(inEncoder, ParamsNumber, ...
             % Проверка корректности введённых значений
         end
 
+    % Тип кодера: сверточный или турбо ('Conv' | 'Turbo')
+        if ~isfield(Encoder, 'Type')
+            Encoder.isTransparent = 'Conv';
+        else
+            if ~(strcmp(Encoder.Type, 'Conv') || ...
+                    strcmp(Encoder.Type, 'Turbo'))
+                if strcmp(LogLanguage, 'Russian')
+                    error('Недопустимое значение Encoder.Type');
+                else
+                    error('Invalid value Encoder.Type');
+                end
+            end
+        end
+
+    % Число итераций турбо-декодера
+        if ~isfield(Encoder, 'NumIter')
+            Encoder.NumIter = 5;
+        end
+
     % Целевая скорость кодирования
         if ~isfield(Encoder, 'R')
             Encoder.R = 1/2;
