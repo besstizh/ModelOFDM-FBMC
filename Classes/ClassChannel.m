@@ -12,6 +12,8 @@
         SamplingRate;
         MIMOCorrelation;
         Seed;
+        RayChan;
+        FilterDelay;
     end
     properties (SetAccess = private) % Вычисляемые переменные
         % % Значение средней мощности модуляционного символа
@@ -44,23 +46,35 @@
             else
                 obj.Rate = Objs.Encoder.R;
             end
-        % % Определим среднюю мощность модуляционного символа
-        %     Const = Objs.Mapper.Constellation;
-        %     obj.Ps = mean((abs(Const)).^2);
-        % 
-        % % Определим среднюю мощность модуляционного бита
-        %     obj.Pb = obj.Ps / Objs.Mapper.log2M;
-        % 
-        %     obj.log2M = Objs.Mapper.log2M;
-        %     obj.Rate  = Objs.Encoder.R;
-        % 
-        % % Определим среднюю мощность информационного бита (энергия,
-        % % приходящаяся на информационный бит, оказывается больше, так
-        % % как используются проверочные биты)
-        %     % obj.Pbd = obj.Pb;
-        %     % Когда и если будет реализован класс кодирования, то здесь
-        %     % должно будет быть
-        %     obj.Pbd = obj.Pb / Objs.Encoder.Rate;
+
+            if ~obj.isTransparent && strcmp(obj.Type, 'Fading')
+                switch obj.DelayProfile
+                    case 'EPA'
+                        pathDelays = [0 30 70 90 110 190 410] * 1e-9;
+                        pathGains  = [0 -1 -2 -3 -8 -17.2 -20.8];
+                    case 'EVA'
+                        pathDelays = [0 30 150 310 370 710 1090 1730 2510]*1e-9;
+                        pathGains  = [0 -1.5 -1.4 -3.6 -0.6 -9.1 -7.0 -12.0 -16.9];
+                    case 'ETU'
+                        pathDelays = [0 50 120 200 230 500 1600 2300 5000]*1e-9;
+                        pathGains  = [-1 -1 -1 0 0 0 -3 -5 -7];
+                    otherwise
+                        pathDelays = 0;
+                        pathGains  = 0;
+                end
+            end
+
+            obj.RayChan = comm.RayleighChannel( ...
+                "SampleRate",           obj.SamplingRate,      ...
+                "PathDelays",           pathDelays,            ...
+                "AveragePathGains",     pathGains,             ...
+                "NormalizePathGains",   true,                  ...
+                "MaximumDopplerShift",  obj.DopplerFreq,       ...
+                "RandomStream",         "mt19937ar with seed", ...
+                "Seed",                 obj.Seed,              ...
+                "PathGainsOutputPort",  true);
+
+            obj.FilterDelay = info(obj.RayChan).ChannelFilterDelay;
         end
         function [OutData, InstChannelParams] = Step(obj, InData, h2dB)
             if obj.isTransparent
