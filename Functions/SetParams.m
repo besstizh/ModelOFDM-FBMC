@@ -66,7 +66,7 @@ function Encoder = SetParamsEncoder(inEncoder, ParamsNumber, ...
 
     % Тип кодера: сверточный или турбо ('Conv' | 'Turbo')
         if ~isfield(Encoder, 'Type')
-            Encoder.isTransparent = 'Conv';
+            Encoder.Type = 'Conv';
         else
             if ~(strcmp(Encoder.Type, 'Conv') || ...
                     strcmp(Encoder.Type, 'Turbo'))
