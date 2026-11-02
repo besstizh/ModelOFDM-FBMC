@@ -19,7 +19,7 @@
         Channel.Type           = 'Fading';
         Channel.FadingType     = 'EPA';
         Channel.DopplerFreq    = 5;
-        ChEstimator.Type       = 'Ideal';
+        ChEstimator.Type       = 'Genie';
 
         Mapper.isTransparent      = false;
         Encoder.isTransparent     = false;
@@ -42,14 +42,14 @@
 
         Common.NumWorkers       = 1;
         Common.NumOneIterFrames = 120;
-        Common.SaveDirName      = 'fbmc_epa5';
+        Common.SaveDirName      = 'check';
         Common.SaveFileName     = 'fbmc_epa5_qam16_ideal_est_conv_enc_temp';
         % End of Params
 
     % % Турбо кодирование
     %     Mapper.ModulationOrder = 16;
     %     Encoder.Type           = 'Turbo';
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = false;
@@ -84,7 +84,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'EPA';
     %     Channel.DopplerFreq    = 5;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = true;
@@ -221,7 +221,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'EPA';
     %     Channel.DopplerFreq    = 5;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = false;
@@ -251,7 +251,7 @@
     % % Турбо кодирование
     %     Mapper.ModulationOrder = 4;
     %     Encoder.Type           = 'Turbo';
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = false;
@@ -286,7 +286,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'EPA';
     %     Channel.DopplerFreq    = 5;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = true;
@@ -426,7 +426,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'EPA';
     %     Channel.DopplerFreq    = 0;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = false;
@@ -456,7 +456,7 @@
     % % Турбо кодирование
     %     Mapper.ModulationOrder = 16;
     %     Encoder.Type           = 'Turbo';
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = false;
@@ -491,7 +491,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'EPA';
     %     Channel.DopplerFreq    = 0;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = true;
@@ -628,7 +628,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'EPA';
     %     Channel.DopplerFreq    = 0;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = false;
@@ -658,7 +658,7 @@
     % % Турбо кодирование
     %     Mapper.ModulationOrder = 4;
     %     Encoder.Type           = 'Turbo';
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = false;
@@ -693,7 +693,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'EPA';
     %     Channel.DopplerFreq    = 0;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = true;

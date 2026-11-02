@@ -52,7 +52,9 @@ classdef ClassChEstimator < handle
     
             switch obj.Type
                 case 'Ideal'
-                    H = obj.estimateIdeal(...
+                    H = obj.estimateIdeal(InstChannelParams);
+                case 'Genie'
+                    H = obj.estimateGenie(...
                         InstChannelParams.FadedSignal, ...
                         InstChannelParams.TxSignal);
                 case 'Pilots'
@@ -64,7 +66,7 @@ classdef ClassChEstimator < handle
     end
 
     methods (Access = private)
-        function H = estimateIdeal(obj, FadedSignal, TxSignal)
+        function H = estimateGenie(obj, FadedSignal, TxSignal)
             % FBMC: оценка на сетке через отношение сеток 
             if strcmp(obj.Sig.WaveformType, 'FBMC')
                 FadedGrid = obj.Sig.toGrid(FadedSignal);
@@ -157,6 +159,40 @@ classdef ClassChEstimator < handle
                 H = interp1( ...
                     obj.pilotFlags, H_at_pilot_syms.', 1:obj.LenFrame, ...
                     'linear', 'extrap').';
+        end
+
+        function H = estimateIdeal(obj, ICP)
+            % Параметры
+                N           = obj.NumFFT;
+                M           = obj.Sig.OverlapFactor;
+                pathGains   = ICP.PathGains;
+                pathDelays  = ICP.PathDelaySamples(:).';
+                filterDelay = ICP.FilterDelay;
+                numSamples  = size(pathGains, 1);
+            
+            % Индексы активных поднесущих 
+                scIdx     = obj.NumGI + 1 : N - obj.NumGI;
+                scFreqIdx = (scIdx - (N/2 + 1)).';
+
+            % Частотный отклик лучей
+                pathFreqResponse = exp(-1j * 2*pi* (scFreqIdx*pathDelays) / N);
+
+            % Центр каждого символа во времени 
+                symIndicies = 1:obj.LenFrame;
+                if strcmp(obj.Sig.WaveformType, 'FBMC')
+                    symCenterSample = (symIndicies - 1) * N + M*N/2;
+                else
+                    symCenterSample = (symIndicies - 1) * (N + obj.LenCP) ...
+                        + obj.LenCP + N/2;
+                end
+                gainSampleIdx = min(round(symCenterSample) + filterDelay, numSamples);
+
+            % Сборка H по символам [numSC x LenFrame]
+                H = zeros(obj.NumSC, obj.LenFrame);
+                for m = 1 : obj.LenFrame
+                    gainSnapshot = pathGains(gainSampleIdx(m), :).';
+                    H(:, m) = pathFreqResponse * gainSnapshot;
+                end
         end
     end
 end

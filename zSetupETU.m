@@ -17,7 +17,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'ETU';
     %     Channel.DopplerFreq    = 300;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = false;
@@ -46,7 +46,7 @@
 
     % Турбо кодирование
         Mapper.ModulationOrder = 16;
-        ChEstimator.Type       = 'Ideal';
+        ChEstimator.Type       = 'Genie';
         Encoder.Type           = 'Turbo';
     
         Mapper.isTransparent      = false;
@@ -82,7 +82,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'ETU';
     %     Channel.DopplerFreq    = 300;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = true;
@@ -219,7 +219,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'ETU';
     %     Channel.DopplerFreq    = 300;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = false;
@@ -248,7 +248,7 @@
 
     % Турбо кодирование
         Mapper.ModulationOrder = 4;
-        ChEstimator.Type       = 'Ideal';
+        ChEstimator.Type       = 'Genie';
         Encoder.Type           = 'Turbo';
     
         Mapper.isTransparent      = false;
@@ -284,7 +284,7 @@
     %     Channel.Type           = 'Fading';
     %     Channel.FadingType     = 'ETU';
     %     Channel.DopplerFreq    = 300;
-    %     ChEstimator.Type       = 'Ideal';
+    %     ChEstimator.Type       = 'Genie';
     % 
     %     Mapper.isTransparent      = false;
     %     Encoder.isTransparent     = true;

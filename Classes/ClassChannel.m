@@ -10,18 +10,12 @@
         DelayProfile;
         DopplerFreq;
         SamplingRate;
-        MIMOCorrelation;
         Seed;
         RayChan;
         FilterDelay;
+        PathDelaySamples;
     end
     properties (SetAccess = private) % Вычисляемые переменные
-        % % Значение средней мощности модуляционного символа
-        %     Ps;
-        % % Значение средней мощности модуляционного бита
-        %     Pb;
-        % % Значение средней мощности информационного бита
-        %     Pbd;
     end
     methods
         function obj = ClassChannel(Params, Objs, LogLanguage)
@@ -38,7 +32,6 @@
             obj.DelayProfile    = Channel.FadingType;
             obj.DopplerFreq     = Channel.DopplerFreq;
             obj.SamplingRate    = Channel.SamplingRate;    
-            obj.MIMOCorrelation = Channel.MIMOCorrelation;
             obj.Seed            = Channel.Seed;
 
             if Objs.Encoder.isTransparent
@@ -74,7 +67,8 @@
                 "Seed",                 obj.Seed,              ...
                 "PathGainsOutputPort",  true);
 
-            obj.FilterDelay = info(obj.RayChan).ChannelFilterDelay;
+            obj.FilterDelay      = info(obj.RayChan).ChannelFilterDelay;
+            obj.PathDelaySamples = pathDelays * obj.SamplingRate;
         end
         function [OutData, InstChannelParams] = Step(obj, InData, h2dB)
             if obj.isTransparent
@@ -85,32 +79,28 @@
              
             % Многолучевость
                 if strcmp(obj.Type, 'Fading')
-                    cfg.NRxAnts         = 1;
-                    cfg.DelayProfile    = obj.DelayProfile;
-                    cfg.DopplerFreq     = obj.DopplerFreq;
-                    cfg.MIMOCorrelation = obj.MIMOCorrelation;
-                    cfg.SamplingRate    = obj.SamplingRate;
-                    cfg.InitTime        = 0; % сброс состояния канала
-                    cfg.Seed            = obj.Seed;
+                    % Опорный незашумленный сигнал на выход для чит оценки
+                        InstChannelParams.TxSignal = InData;
+                        InData = InData.';
+                    
+                    % Сброс состояния канала на каждый кадр 
+                        reset(obj.RayChan);
 
-                    % Для плоского канала с нулевой задержкой и одним путем
-                    if strcmp(obj.DelayProfile, 'Custom')
-                        cfg.PathDelays       = 0;
-                        cfg.AveragePathGaindB = 0;
-                    end
+                    % Прохождение сигнала через канал Рэлея
+                        [FadeSignal, pg] = obj.RayChan(InData);
 
-                    % Сохранение исходного Тх-сигнала ДО канала
-                    InstChannelParams.TxSignal = InData;
-    
-                    InData = InData.';
-                    [FadeSignal, ChInfo] = lteFadingChannel(cfg, InData);
-                    d = ChInfo.ChannelFilterDelay;
-                    FadeSignal = [FadeSignal(d+1 : end); zeros(d, 1)];
-
-                    InData     = FadeSignal.';
-
+                    % Выравнивание задержки фильтра канала
+                        D          = obj.FilterDelay;
+                        FadeSignal = [FadeSignal(D+1 : end); zeros(D, 1)];
+                        InData = FadeSignal.';
+                    
                     % Сохранение сигнала до того, как он прошел через шум
-                    InstChannelParams.FadedSignal = FadeSignal.';
+                        InstChannelParams.FadedSignal = FadeSignal.';
+
+                    % Затухание лучей, задержки фильтра и лучей
+                        InstChannelParams.PathGains   = pg;
+                        InstChannelParams.FilterDelay = obj.FilterDelay;
+                        InstChannelParams.PathDelaySamples = obj.PathDelaySamples;
                 end
 
             % Считаем мощность сигнала                
@@ -121,7 +111,8 @@
             % Сформируем АБГШ
                 Sigma = sqrt(Pbd / obj.SNRcoeff * 10^(-h2dB/10) / 2);
                 InstChannelParams.NoiseVar = 2*Sigma^2; 
-                Noise = ( randn( size(InData) ) + 1i * randn( size(InData) ))* Sigma;
+                Noise =  ( randn( size(InData) ) ...
+                    + 1i * randn( size(InData) )) * Sigma;
 
             % Добавим его к сигналу
                 OutData = InData + Noise;
