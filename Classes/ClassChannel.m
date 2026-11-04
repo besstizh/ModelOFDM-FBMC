@@ -14,12 +14,15 @@
         RayChan;
         FilterDelay;
         PathDelaySamples;
+        Ps;
     end
     properties (SetAccess = private) % Вычисляемые переменные
     end
     methods
         function obj = ClassChannel(Params, Objs, LogLanguage)
-        % Конструктор
+       % Конструктор
+            obj.Ps = mean(abs(Objs.Mapper.Constellation).^2) / Objs.Sig.OverlapFactor;
+
             Channel           = Params.Channel;
             obj.isTransparent = Channel.isTransparent;
             obj.LogLanguage   = LogLanguage;
@@ -55,20 +58,20 @@
                         pathDelays = 0;
                         pathGains  = 0;
                 end
+
+                obj.RayChan = comm.RayleighChannel( ...
+                    "SampleRate",           obj.SamplingRate,      ...
+                    "PathDelays",           pathDelays,            ...
+                    "AveragePathGains",     pathGains,             ...
+                    "NormalizePathGains",   true,                  ...
+                    "MaximumDopplerShift",  obj.DopplerFreq,       ...
+                    "RandomStream",         "Global stream",       ...      %"mt19937ar with seed", ...
+                    ...                                                     % "Seed",                 obj.Seed,              ...
+                    "PathGainsOutputPort",  true);
+    
+                obj.FilterDelay      = info(obj.RayChan).ChannelFilterDelay;
+                obj.PathDelaySamples = pathDelays * obj.SamplingRate;
             end
-
-            obj.RayChan = comm.RayleighChannel( ...
-                "SampleRate",           obj.SamplingRate,      ...
-                "PathDelays",           pathDelays,            ...
-                "AveragePathGains",     pathGains,             ...
-                "NormalizePathGains",   true,                  ...
-                "MaximumDopplerShift",  obj.DopplerFreq,       ...
-                "RandomStream",         "mt19937ar with seed", ...
-                "Seed",                 obj.Seed,              ...
-                "PathGainsOutputPort",  true);
-
-            obj.FilterDelay      = info(obj.RayChan).ChannelFilterDelay;
-            obj.PathDelaySamples = pathDelays * obj.SamplingRate;
         end
         function [OutData, InstChannelParams] = Step(obj, InData, h2dB)
             if obj.isTransparent
@@ -104,8 +107,8 @@
                 end
 
             % Считаем мощность сигнала                
-                Ps  = mean(abs(InData).^2);
-                Pb  = Ps / obj.log2M;
+                % Ps  = mean(abs(InData).^2);
+                Pb  = obj.Ps / obj.log2M;
                 Pbd = Pb /  obj.Rate;
 
             % Сформируем АБГШ

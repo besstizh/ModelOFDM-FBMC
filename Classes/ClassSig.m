@@ -105,6 +105,9 @@ classdef ClassSig < handle
 
                     if ~obj.isTransparent
                         obj.SelfInterfVar = obj.calibrateSelfInterf();
+                        if ~Sig.AccountSelfInterf
+                            obj.SelfInterfVar = 0;
+                        end
                     end
                 else
                     obj.OverlapFactor   = 1;
@@ -154,6 +157,7 @@ classdef ClassSig < handle
                  % Если H = 1, то AWGN меняться не должен
                  scIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
                  GridFD(scIdx, :) = GridFD(scIdx, :) ./ H;
+                 % fprintf('SelfInterfVar = %.4g  (%.1f dB)\n', obj.SelfInterfVar, 10*log10(obj.SelfInterfVar));
                  NoiseVarIn       = NoiseVarIn ./ (abs(H).^2) + obj.SelfInterfVar;
              else
                  GridFD = obj.ofdmToGrid(InData);
@@ -189,7 +193,7 @@ classdef ClassSig < handle
                 if ismember(symIdx, obj.pilotFlags)
                     % Индексы пилотов в массиве PilotSyms
                         startIdx = (pFlagIdx - 1) * obj.NumPCperSym + 1;
-                        endIdx   = pFlagIdx       * obj.NumPCperSym;
+                        endIdx   =  pFlagIdx      * obj.NumPCperSym;
 
                     % Заполнение пилотами
                         if ismember(symIdx, obj.PilotNumbersOdd)

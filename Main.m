@@ -98,6 +98,8 @@ function Main(FirstParamsNum, Step4ParamsNum, LogLanguage)
                 
             % Цикл для одного набора параметров
                 while ~Ruler.isStop
+
+                    rng(42, 'twister');
                     % Обработка очередного блока кадров
                         if Ruler.NumWorkers > 1
                             parfor n = 1:Ruler.NumWorkers

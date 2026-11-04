@@ -9,19 +9,39 @@ function Params = CalcAndCheckParams(inParams, LogLanguage)
 % Пересохраним входные данные
     Params = inParams;
 
+% Проверка на то, чтобы не отключить пилоты при пилотной оценке (временно)
+    if ~Params.Sig.UsePilots && strcmp(Params.ChEstimator.Type, 'Pilots')
+        error('UsePilots = false несовместимо с ChEstimator.Type = ''Pilots''.');
+    end
+
 % Вычисляемые параметры Sig 
+    % Обнуление ЦП для FBMC
+        if strcmp(Params.Sig.WaveformType, 'FBMC')
+            Params.Sig.LenCP = 0;
+        end
+
     % Длина защитного интервала по краям символа OFDM
         Params.Sig.NumGI = (Params.Sig.NumFFT - Params.Sig.NumSC) / 2;
 
     % Количество пилотов в одном символе OFDM
-        Params.Sig.NumPCperSym = ...
-            length(1 : Params.Sig.StepPC : Params.Sig.NumSC);
+        if Params.Sig.UsePilots
+            Params.Sig.NumPCperSym = ...
+                length(1 : Params.Sig.StepPC : Params.Sig.NumSC);
+        else
+            Params.Sig.NumPCperSym = 0;
+        end
 
     % Индексы символов с пилотами внутри кадра (счет с 1)
-        Params.Sig.PilotNumbersOdd  = 1 : 7 : Params.Sig.LenFrame;
-        Params.Sig.PilotNumbersEven = 5 : 7 : Params.Sig.LenFrame;
-        Params.Sig.pilotFlags = sort( [ Params.Sig.PilotNumbersOdd ...
-           Params.Sig.PilotNumbersEven ] );
+        if Params.Sig.UsePilots
+            Params.Sig.PilotNumbersOdd  = 1 : 7 : Params.Sig.LenFrame;
+            Params.Sig.PilotNumbersEven = 5 : 7 : Params.Sig.LenFrame;
+            Params.Sig.pilotFlags       = sort( [ Params.Sig.PilotNumbersOdd ...
+               Params.Sig.PilotNumbersEven ] );
+        else
+            Params.Sig.PilotNumbersOdd  = [];
+            Params.Sig.PilotNumbersEven = [];
+            Params.Sig.pilotFlags       = [];
+        end
 
     % Количество символов с пилотами в одном кадре 
         Params.Sig.NumPSperFrame = length(Params.Sig.pilotFlags);
@@ -48,8 +68,9 @@ function Params = CalcAndCheckParams(inParams, LogLanguage)
 
     % Коэффициент учитывающий рассеивание энергии
         Params.Sig.SNRcoef = ( NumDCperFrame / ...
-            (Params.Sig.NumSC * Params.Sig.LenFrame) ) * ...
-            ( Params.Sig.NumFFT / (Params.Sig.NumFFT + Params.Sig.LenCP) );
+            ( Params.Sig.NumSC *   Params.Sig.LenFrame) ) * ...
+            ( Params.Sig.NumFFT / (Params.Sig.NumFFT + Params.Sig.LenCP));
+        
 % Вычисляемые параметры Encoder 
     if ~Params.Encoder.isTransparent
         if strcmp(Params.Encoder.Type, 'Conv')

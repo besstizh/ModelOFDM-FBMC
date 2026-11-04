@@ -272,6 +272,16 @@ function Sig = SetParamsSig(inSig, ParamsNumber, ...
             Sig.PilotBoost = 1;
         end        
 
+    % Флаг использования пилотов при формирования 
+        if ~isfield(Sig, 'UsePilots')
+            Sig.UsePilots = true;
+        end
+        
+    % Флаг учета собственной интерференции FBMC-QAM
+        if ~isfield(Sig, 'AccountSelfInterf')
+            Sig.AccountSelfInterf = true;
+        end
+
     % Следующие переменные вычисляются в CalcAndCheckParams:
     % NumGI, NumPCperSym, PilotNumbersOdd, PilotNumbersEven, 
     % pilotFlags, NumPC, NumBits4PC, CutNumDCpersSym, NumBits4DC
@@ -332,7 +342,7 @@ function ChEstimator = SetParamsChEstimator(inChEstimator, ParamsNumber, ...
 
     % Тип оценки канала: 'Ideal' | 'Genie' | 'Pilots'
         if ~isfield(ChEstimator, 'Type')
-            ChEstimator.Type = 'Genie';
+            ChEstimator.Type = 'Ideal';
         end 
 end
 function Equalizer = SetParamsEqualizer(inEqualizer, ParamsNumber, ...
