@@ -13,6 +13,7 @@
         Seed;
         RayChan;
         FilterDelay;
+        ChannelFiltCoeff;
         PathDelaySamples;
         Ps;
     end
@@ -70,6 +71,7 @@
                     "PathGainsOutputPort",  true);
     
                 obj.FilterDelay      = info(obj.RayChan).ChannelFilterDelay;
+                obj.ChannelFiltCoeff = info(obj.RayChan).ChannelFilterCoefficients.';
                 obj.PathDelaySamples = pathDelays * obj.SamplingRate;
             end
         end
@@ -101,8 +103,9 @@
                         InstChannelParams.FadedSignal = FadeSignal.';
 
                     % Затухание лучей, задержки фильтра и лучей
-                        InstChannelParams.PathGains   = pg;
-                        InstChannelParams.FilterDelay = obj.FilterDelay;
+                        InstChannelParams.PathGains        = pg;
+                        InstChannelParams.ChannelFiltCoeff = obj.ChannelFiltCoeff;
+                        InstChannelParams.FilterDelay      = obj.FilterDelay;
                         InstChannelParams.PathDelaySamples = obj.PathDelaySamples;
                 end
 

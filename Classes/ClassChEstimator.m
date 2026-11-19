@@ -166,33 +166,63 @@ classdef ClassChEstimator < handle
                 N           = obj.NumFFT;
                 M           = obj.Sig.OverlapFactor;
                 pathGains   = ICP.PathGains;
-                pathDelays  = ICP.PathDelaySamples(:).';
-                filterDelay = ICP.FilterDelay;
+                Coeff       = ICP.ChannelFiltCoeff;
+                D           = ICP.FilterDelay;
                 numSamples  = size(pathGains, 1);
-            
-            % Индексы активных поднесущих 
-                scIdx     = obj.NumGI + 1 : N - obj.NumGI;
-                scFreqIdx = (scIdx - (N/2 + 1)).';
+                FilterLen   = size(Coeff, 1);
+                scIdx       = obj.NumGI + 1 : N - obj.NumGI;
 
-            % Частотный отклик лучей
-                pathFreqResponse = exp(-1j * 2*pi* (scFreqIdx*pathDelays) / N);
+            % Центр каждого символа во времени (+D для выравнивания
+            % сигнала)
+                symIdx = 1:obj.LenFrame;
 
-            % Центр каждого символа во времени 
-                symIndicies = 1:obj.LenFrame;
                 if strcmp(obj.Sig.WaveformType, 'FBMC')
-                    symCenterSample = (symIndicies - 1) * N + M*N/2;
+                    symCenterSample = (symIdx - 1) * N + M*N/2;
                 else
-                    symCenterSample = (symIndicies - 1) * (N + obj.LenCP) ...
-                        + obj.LenCP + N/2;
+                    symCenterSample = (symIdx - 1) * (N + obj.LenCP) + obj.LenCP + N/2;
                 end
-                gainSampleIdx = min(round(symCenterSample) + filterDelay, numSamples);
+                gainSampleIdx = min(round(symCenterSample) + D, numSamples);
 
-            % Сборка H по символам [numSC x LenFrame]
+                L = min(FilterLen, N);
                 H = zeros(obj.NumSC, obj.LenFrame);
+
                 for m = 1 : obj.LenFrame
-                    gainSnapshot = pathGains(gainSampleIdx(m), :).';
-                    H(:, m) = pathFreqResponse * gainSnapshot;
+                    g   = pathGains(gainSampleIdx(m), :).';
+                    cir = zeros(N,1);
+
+                    % ИХ канала как фильтр помножненый усиления лучей
+                    cir(1:L) = Coeff(1:L, :) * g;
+                    
+                    % Снятие задержки фильтра
+                    cir = circshift(cir, -D);
+                    Hfull = fftshift(fft(cir));
+                    H(:, m) = Hfull(scIdx);
                 end
+            
+            
+            % % Индексы активных поднесущих 
+            %     scIdx     = obj.NumGI + 1 : N - obj.NumGI;
+            %     scFreqIdx = (scIdx - (N/2 + 1)).';
+            % 
+            % % Частотный отклик лучей
+            %     pathFreqResponse = exp(-1j * 2*pi* (scFreqIdx*pathDelays) / N);
+            % 
+            % % Центр каждого символа во времени 
+            %     symIndicies = 1:obj.LenFrame;
+            %     if strcmp(obj.Sig.WaveformType, 'FBMC')
+            %         symCenterSample = (symIndicies - 1) * N + M*N/2;
+            %     else
+            %         symCenterSample = (symIndicies - 1) * (N + obj.LenCP) ...
+            %             + obj.LenCP + N/2;
+            %     end
+            %     gainSampleIdx = min(round(symCenterSample) + filterDelay, numSamples);
+            % 
+            % % Сборка H по символам [numSC x LenFrame]
+            %     H = zeros(obj.NumSC, obj.LenFrame);
+            %     for m = 1 : obj.LenFrame
+            %         gainSnapshot = pathGains(gainSampleIdx(m), :).';
+            %         H(:, m) = pathFreqResponse * gainSnapshot;
+            %     end
         end
     end
 end
