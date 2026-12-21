@@ -1,7 +1,9 @@
 clear; clc; close all;
 
-addpath('Classes');
-addpath('Functions');
+ProjectRoot = fileparts(fileparts(mfilename('fullpath')));
+
+addpath(fullfile(ProjectRoot, 'Classes'));
+addpath(fullfile(ProjectRoot, 'Functions'));
 
 %% Параметры моделирования
     Params.Sig.WaveformType = 'FBMC';

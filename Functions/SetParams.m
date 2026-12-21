@@ -568,7 +568,7 @@ function Common = SetParamsCommon(inCommon, ParamsNumber, ...
 
     % Имя директории для сохранения результатов
         if ~isfield(Common, 'SaveDirName')
-            Common.SaveDirName = 'Results';
+            Common.SaveDirName = 'Default';
         else
             % Проверка корректности введённых значений
         end

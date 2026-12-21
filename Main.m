@@ -21,9 +21,16 @@ function Main(FirstParamsNum, Step4ParamsNum, LogLanguage)
         clc;
         close all;
 
-    % Добваление путей
-        addpath('Classes');
-        addpath('Functions');
+    % Определение директорий проекта
+        ProjectRoot = fileparts(mfilename('fullpath'));
+
+        ClassesDir   = fullfile(ProjectRoot, 'Classes');
+        FunctionsDir = fullfile(ProjectRoot, 'Functions');
+        SetupsDir    = fullfile(ProjectRoot, 'Setups', 'Active');
+        ResultsDir   = fullfile(ProjectRoot, 'Results');
+
+        addpath(ClassesDir);
+        addpath(FunctionsDir);
 
     % Проверим количество входных переменных
         if ~(nargin >= 0 && nargin <= 3)
@@ -57,7 +64,7 @@ function Main(FirstParamsNum, Step4ParamsNum, LogLanguage)
         
     % Считывание параметров, значения которых отличаются от значений по
     % умолчанию
-        Params = ReadSetup(LogLanguage);
+        Params = ReadSetup(LogLanguage, SetupsDir);
 
     % Определим массив значений kVals - номеров параметров, для которых
     % должен быть выполнен расчёт (на данном узле)
@@ -82,6 +89,10 @@ function Main(FirstParamsNum, Step4ParamsNum, LogLanguage)
         for k = kVals
             % Установка значений параметров по умолчанию
                 Params{k} = SetParams(Params{k}, k, LogLanguage);
+
+            % Формирование полного пуии сохранения результатов
+                Params{k}.Common.SaveDirName = ...
+                    fullfile(ResultsDir, Params{k}.Common.SaveDirName);
 
             % Вычисление/проверка параметров
                 Params{k} = CalcAndCheckParams(Params{k}, LogLanguage);

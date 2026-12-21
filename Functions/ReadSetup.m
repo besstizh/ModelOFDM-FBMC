@@ -1,4 +1,4 @@
-function Params = ReadSetup(LogLanguage)
+function Params = ReadSetup(LogLanguage, SetupsDir)
 %
 % Функция выполняет поиск файлов, имя которых начинается с 'Setup' и имеет
 % расширение 'm'. Файл должен содержать инициализацию параметров (без части
@@ -19,6 +19,12 @@ function Params = ReadSetup(LogLanguage)
 % Выходные параметры:
 %   Params - cell-массив с частичными наборами параметров, установленных
 %       согласно файлу(ам) Setup.
+
+    % Определение директории Setup по умолчанию
+        if nargin < 2 || isempty(SetupsDir)
+            ProjectRoot = fileparts(fileparts(mfilename('fullpath')));
+            SetupsDir   = fullfile(ProjectRoot, 'Setups', 'Active');
+        end
 
     % Инициализация результата
         Params = cell(0);
@@ -41,7 +47,7 @@ function Params = ReadSetup(LogLanguage)
         % Инициализация массива имён файлов
             FileNames = cell(0);
         % Определим содержимое рабочей директории
-            Listing = dir;
+            Listing = dir(SetupsDir);
         % Цикл по количеству элементов, содержащихся в директории
             for k = 1:length(Listing)
                 % Рассматриваем только файлы
@@ -65,7 +71,7 @@ function Params = ReadSetup(LogLanguage)
 
             % Попробуем открыть файл с параметрами
                 try
-                    fid = fopen(FileNames{k});
+                    fid = fopen(fullfile(SetupsDir, FileNames{k}), 'r');
                 catch
                     if strcmp(LogLanguage, 'Russian')
                         error(['Не удалось открыть файл настройки ', ...
