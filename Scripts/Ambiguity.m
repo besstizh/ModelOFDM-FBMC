@@ -6,44 +6,42 @@
 % NumFFT 
     N = 2048; 
 % Коэффициенты прототипного импульса 
-    coeffs = [1.0029630830994765e+00   1.0309703072962351e+00 ...  
-                            6.2793827534187763e-01   7.1040561659709012e-02  ...  
-                            1.4627035833916458e-02  -1.0790466260111393e-01  ...
-                            -1.4971600382403208e-01   1.9752098085651485e-02 ... 
-                            -1.8531735949684804e-03  -2.5569134556700070e-03 ...
-                            9.3812318746854268e-03  -3.2770072542399084e-03  ... 
-                            2.1724579485709900e-03  -1.4515710410369085e-03  ... 
-                            8.9415113934400458e-04  -6.4542558017221662e-04  ... 
-                            4.5033981103941533e-04  -3.1979294768007905e-04  ... 
-                            2.3173808151094307e-04];
+    coeffs = [1 -1.0570, 0.6257, -0.1257, 0.0228, 0.1771, -0.1419];
 % Частотные сдвиги кратные 1/Nfft 
-    kList = 0:5;
+    kList = 0:2;
 % Временное окно 
-    maxLag = 2*N;
+    maxLag = 2.5*N;
 
 % Формирование импульса
     center   = coeffs(1);
     oneSided = coeffs(2:end);
     Lpad     = N*M/2 - numel(oneSided);
     Hk       = [fliplr(oneSided), center, oneSided];
+    freqBinIdx = -length(oneSided) : length(oneSided);   % индекс частотного отсчёта от центра
+    Hk = Hk .* (-1).^freqBinIdx; 
     Sp       = [zeros(1, Lpad), Hk, zeros(1, Lpad - 1)];
     g        = fftshift(ifft(ifftshift(Sp)));
     g        = g(:) / norm(g) * sqrt(M * N);
+
+    figure; plot(real(g)); grid on;
 
 % Сечения тела неопределенности 
     L    = length(g);
     n    = (0:L-1).';
     lags = (-(L-1):(L-1)).';
-    sel  = abs(lags) <= maxLag;
+    sel  = lags >= 0 & lags <= maxLag;
 
     figure; hold on; grid on;
     for k = kList
         a = g .* exp(-1j*2*pi*k*n/N);
         c = conv(a, conj(flipud(g))) / (M*N);
-        plot(lags(sel), abs(c(sel)), 'DisplayName', sprintf('k = %d', k));
+        plot(lags(sel), abs(c(sel)), 'DisplayName', sprintf('FreqShift = %d', k), LineWidth=2);
     end
     % ylim([-80 5]);
-    xlabel('\tau, отсчеты'); 
-    ylabel('|A_g|, дБ');
+    % xlabel('\tau, отсчеты'); 
+    xticks([0, N, 2*N]);
+    xticklabels({'0', 'N_{FFT}', '2N_{FFT}'});
+
+    ylabel('|A_g(\tau)|');
     title('Сечения тела неопределенности'); 
     legend('show');

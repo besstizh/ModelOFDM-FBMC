@@ -75,7 +75,8 @@ classdef ClassSig < handle
                 mseq          = mlseq( LenMLseq );
                 PilotBits     = ( mseq( 1 : NumBits4PC ) + 1 ) / 2;
                 obj.PilotSyms = qammod( PilotBits, obj.PilotModOrder, ...
-                                    'InputType', 'bit' );
+                                    'InputType', 'bit', ...
+                                    'UnitAveragePower', true);
 
             % Расчет амплитуд для буста пилотов 
                 % Коэффициент мощности пилотов 
@@ -133,7 +134,8 @@ classdef ClassSig < handle
                 end
         end
 
-        function [OutData, NoiseVar] = StepRx(obj, InData, NoiseVarIn, H)
+        function [OutData, NoiseVar] = StepRx(obj, InData, NoiseVarIn, H, ...
+                NormFreqOffset)
             if obj.isTransparent
                 OutData = InData;
                 return
@@ -143,6 +145,9 @@ classdef ClassSig < handle
             % Если не передается, то H = 1
                 if nargin < 4 || isempty(H)
                     H = ones(obj.NumSC, obj.LenFrame);
+                end
+                if nargin < 5 || isempty(NormFreqOffset)
+                    NormFreqOffset = 0;
                 end
 
             % Разветвление на тип сигнала 
@@ -164,6 +169,9 @@ classdef ClassSig < handle
                  % У OFDM эквализация выполнена до StepRx
              end 
 
+             % Компенсация фазового поворота
+                GridFD = obj.compensateDoppler(GridFD, NormFreqOffset);
+
              % Общая для FBMC, OFDM часть
                 [OutData, NoiseVar] = obj.extractDataFromGrid(GridFD, NoiseVarIn);
         end
@@ -175,6 +183,33 @@ classdef ClassSig < handle
                 else
                     GridFD = obj.ofdmToGrid(InData);
                 end
+            end
+
+        % Компенсация фазового поворота, вызванного допплеровским смещением
+            function GridFD = compensateDoppler(obj, GridFD, NormFreqOffset)
+
+                if NormFreqOffset == 0
+                    return
+                end
+
+                N = obj.NumFFT;
+                SymbolIdx = 0 : obj.LenFrame - 1; % Номера символов внутри кадра
+
+                % Определение положения центра символов
+                if strcmp(obj.WaveformType, 'FBMC')
+                    M = obj.OverlapFactor;
+                    SymbolCenter = SymbolIdx * N + M*N/2;
+                else
+                    SymbolCenter = SymbolIdx * (N + obj.LenCP) ...
+                        + obj.LenCP + (N - 1)/2;
+                end
+
+                % Фазовый набег к центру каждого символа
+                Phase = 2*pi*NormFreqOffset * SymbolCenter / N;
+
+                % Компенсация фазового поворота
+                GridFD = GridFD .* exp(-1j * Phase);
+
             end
     end
 
@@ -286,56 +321,67 @@ classdef ClassSig < handle
                     oneSided = [-0.875450, 0.481361, -0.163639, 0.0343042, ...
                                 0.013840, -0.019876, 0.016883, -0.007068, ...
                                 0.002515, 0.000209];
+                    applyFreqSamplingSign = true;
         
                 case 'Case-A'
                     center   = 1;
-                    % oneSided = [-0.9374,  0.6298, -0.2550,  0.0070,  0.1971, ...
-                    %             -0.1752,  0.0615,  0.0069, -0.1145,  0.0778, ...
-                    %             -0.0137, -0.0132,  0.0618, -0.0350];
+                    oneSided = [-0.9374,  0.6298, -0.2550,  0.0070,  0.1971, ...
+                                -0.1752,  0.0615,  0.0069, -0.1145,  0.0778, ...
+                                -0.0137, -0.0132,  0.0618, -0.0350];
+                    applyFreqSamplingSign = true;
+
+                case 'Kim Han'
+                    center   = 1;
                     oneSided = [-1.0570, 0.6257, -0.1257, 0.0228, 0.1771, -0.1419];
+                    applyFreqSamplingSign = true;
         
                 case 'Case-B'
                     center   = 1;
                     oneSided = [-0.9602,  0.6370, -0.2413,  0.0130,  0.2193, ...
                                 -0.1923,  0.0458, -0.0102, -0.1252,  0.0930, ...
                                  0.0135,  0.0056,  0.0504, -0.0505];
+                    applyFreqSamplingSign = true;
 
                 case 'Case-C'
                     center   = 1;
                     oneSided = [-0.9930,  0.6383, -0.1840,  0.0091,  0.1905, ...
                                 -0.2031,  0.0005, -0.0101, -0.0664,  0.1107, ...
                                  0.0443,  0.0156,  0.0042, -0.0555];
+                    applyFreqSamplingSign = true;
 
                 case 'Custom'
                     center   = obj.CustomCoeffs(1);
                     oneSided = obj.CustomCoeffs(2:end);
+                    applyFreqSamplingSign = false;
         
                 otherwise
                     error ('ClassSig:loadFilter', ...
                         'Unknown PrototypeFilter: %s', obj.PrototypeFilter);
             end
 
-            taps = obj.buildPrototype(oneSided, center);
+            taps = obj.buildPrototype(oneSided, center, applyFreqSamplingSign);
         end
 
-        function taps = buildPrototype(obj, oneSided, center)
+        function taps = buildPrototype(obj, oneSided, center, applyFreqSamplingSign)
         % Функция выполняет построения иимпульса по коэффициентам на входе
             M = obj.OverlapFactor;
             N = obj.NumFFT;
             
             % Переход к симметричному набору коэффициентов 
                 Hk = [fliplr(oneSided), center, oneSided];
+                if applyFreqSamplingSign
+                    freqBinIdx = -length(oneSided) : length(oneSided);
+                    Hk = Hk .* (-1).^freqBinIdx;
+                end
             
             % Центр спектра длины N*M
-                Lpad = N*M/2 - numel(oneSided);
+                Lpad = N*M/2 - length(oneSided);
                 Sp   = [zeros(1, Lpad), Hk, zeros(1, Lpad - 1)];
             
             % Формирование импульса
                 Pulse = ifft(ifftshift(Sp));
 
             % Центрирование импульса 
-                % [~, pk] = max(abs(Pulse));
-                % Pulse = circshift(Pulse, round(M*N/2) - pk);
                 Pulse = fftshift(Pulse);
 
             % Перевод в столбец и нормировка 

@@ -16,6 +16,7 @@
         ChannelFiltCoeff;
         PathDelaySamples;
         Ps;
+        NormFreqOffset;
     end
     properties (SetAccess = private) % Вычисляемые переменные
     end
@@ -37,6 +38,8 @@
             obj.DopplerFreq     = Channel.DopplerFreq;
             obj.SamplingRate    = Channel.SamplingRate;    
             obj.Seed            = Channel.Seed;
+
+            obj.NormFreqOffset  = Channel.NormFreqOffset;
 
             if Objs.Encoder.isTransparent
                 obj.Rate = 1;
@@ -98,15 +101,21 @@
                         D          = obj.FilterDelay;
                         FadeSignal = [FadeSignal(D+1 : end); zeros(D, 1)];
                         InData = FadeSignal.';
-                    
-                    % Сохранение сигнала до того, как он прошел через шум
-                        InstChannelParams.FadedSignal = FadeSignal.';
 
                     % Затухание лучей, задержки фильтра и лучей
                         InstChannelParams.PathGains        = pg;
                         InstChannelParams.ChannelFiltCoeff = obj.ChannelFiltCoeff;
                         InstChannelParams.FilterDelay      = obj.FilterDelay;
                         InstChannelParams.PathDelaySamples = obj.PathDelaySamples;
+                end
+
+            % Уход частоты
+                sampleIdx = 0 : length(InData) - 1;
+                InData    = InData .* exp(1j*2*pi*obj.NormFreqOffset*sampleIdx / obj.NumFFT);
+
+            % Сохранение сигнала до того, как он прошел через шум
+                if strcmp(obj.Type, 'Fading')
+                    InstChannelParams.FadedSignal = InData;
                 end
 
             % Считаем мощность сигнала                

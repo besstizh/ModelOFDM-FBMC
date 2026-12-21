@@ -177,7 +177,7 @@ classdef ClassChEstimator < handle
                 symIdx = 1:obj.LenFrame;
 
                 if strcmp(obj.Sig.WaveformType, 'FBMC')
-                    symCenterSample = (symIdx - 1) * N + M*N/2;
+                    symCenterSample = (symIdx - 1) * N + M*N/2 + 1;
                 else
                     symCenterSample = (symIdx - 1) * (N + obj.LenCP) + obj.LenCP + N/2;
                 end
