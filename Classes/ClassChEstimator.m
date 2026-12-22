@@ -1,30 +1,36 @@
 classdef ClassChEstimator < handle
     properties (SetAccess = private)
-        isTransparent;
-        Sig;
-        Type;
-        NumFFT;
-        NumSC;
-        LenCP;
-        LenFrame;
-        NumGI;
-        LogLanguage;
 
-        % Параметры пилотов (для 'Pilots')
-        PilotSyms;
-        pIdx;
-        pIdxShift;
-        pilotFlags;
-        PilotNumbersOdd;
-        PilotNumbersEven;
-        NumPCperSym;
-        PilotAmp;
+        % Общие параметры
+            isTransparent;
+            Type;
+            LogLanguage;
+
+        % Парамерты сигнала
+            WaveformType;
+            NumFFT;
+            NumSC;
+            NumGI;
+            LenCP;
+            LenFrame;
+            OverlapFactor;
+
+        % Параметры пилотных символов
+            PilotSyms;
+            PilotAmp;
+            NumPCperSym;
+            PilotNumbersOdd;
+            pilotFlags;
+            pIdx;
+            pIdxShift;
+
     end
     methods
         function obj = ClassChEstimator(Params, Objs, LogLanguage)
             ChEstimator       = Params.ChEstimator;
             obj.isTransparent = ChEstimator.isTransparent;
-            obj.Sig           = Objs.Sig;
+            obj.WaveformType  = Objs.Sig.WaveformType;
+            obj.OverlapFactor = Objs.Sig.OverlapFactor;
             obj.Type          = ChEstimator.Type;
             obj.NumFFT        = Objs.Sig.NumFFT;
             obj.NumSC         = Objs.Sig.NumSC;
@@ -39,32 +45,12 @@ classdef ClassChEstimator < handle
             obj.pIdxShift        = Objs.Sig.pIdxShift;
             obj.pilotFlags       = Objs.Sig.pilotFlags;
             obj.PilotNumbersOdd  = Objs.Sig.PilotNumbersOdd;
-            obj.PilotNumbersEven = Objs.Sig.PilotNumbersEven;
             obj.NumPCperSym      = Objs.Sig.NumPCperSym;
             obj.PilotAmp         = Objs.Sig.PilotAmp;
         end
 
-        function H = Step(obj, RxSignal, InstChannelParams) % TxSignal, FadedSignal)
-            if obj.isTransparent
-                H = ones(obj.NumSC, obj.LenFrame);
-                return;
-            end
-    
-            switch obj.Type
-                case 'Ideal'
-                    H = obj.estimateIdeal(InstChannelParams);
-                case 'Genie'
-                    H = obj.estimateGenie(...
-                        InstChannelParams.FadedSignal, ...
-                        InstChannelParams.TxSignal);
-                case 'Pilots'
-                    H = obj.estimatePilots(RxSignal);
-                otherwise
-                    error('Недопустимое значение ChEstimator.Type: %s', obj.Type);
-            end                  
-        end
+        function H = Step(obj, RxGrid, InstChannelParams)
 
-        function H = StepGrid(obj, RxGrid, InstChannelParams)
             % Если отключена
                 if obj.isTransparent
 
@@ -81,13 +67,13 @@ classdef ClassChEstimator < handle
 
                     case 'Genie'
 
-                        H = obj.estimateGenieGrid( ...
+                        H = obj.estimateGenie( ...
                             InstChannelParams.FadedGrid, ...
                             InstChannelParams.TxGrid);
 
                     case 'Pilots'
 
-                        H = obj.estimatePilotsGrid(RxGrid);
+                        H = obj.estimatePilots(RxGrid);
 
                     otherwise
                         error('Неизвестный метод оценки канала: %s', ...
@@ -98,112 +84,18 @@ classdef ClassChEstimator < handle
     end
 
     methods (Access = private)
-        function H = estimateGenie(obj, FadedSignal, TxSignal)
-            % FBMC: оценка на сетке через отношение сеток 
-            if strcmp(obj.Sig.WaveformType, 'FBMC')
-                FadedGrid = obj.Sig.toGrid(FadedSignal);
-                TxGrid    = obj.Sig.toGrid(TxSignal);
-                scIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
-                H = FadedGrid(scIdx, :) ./ TxGrid(scIdx, :); % [NumSC x LenFrame]
-                return;
-            end
-            
-            % Идеальняа оценка для OFDM 
-            TxFrame    = reshape(TxSignal(:), ... 
-                obj.NumFFT + obj.LenCP, obj.LenFrame);
-            FadedFrame = reshape(FadedSignal(:), ... 
-                obj.NumFFT + obj.LenCP, obj.LenFrame);
 
-            H = zeros(obj.NumSC, obj.LenFrame);
-            scIdxs = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
-
-            for symIdx = 1 : obj.LenFrame
-                TxSym    = TxFrame(obj.LenCP + 1 : end, symIdx);
-                FadedSym = FadedFrame(obj.LenCP + 1 : end, symIdx);
-
-                fdTx    = fftshift( fft( TxSym )    ) / sqrt(obj.NumFFT);
-                fdFaded = fftshift( fft( FadedSym ) ) / sqrt(obj.NumFFT);
-
-                H(:, symIdx) = fdFaded(scIdxs) ./ fdTx(scIdxs);
-            end
-        end
-
-        function H = estimateGenieGrid(obj, FadeGrid, TxGrid)
+        function H = estimateGenie(obj, FadedGrid, TxGrid)
 
             % Индексы активных поднесущих
                 scIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
 
             % Оценка передаточной характеристики
-                H = FadeGrid(scIdx, :) ./ TxGrid(scIdx, :);
+                H = FadedGrid(scIdx, :) ./ TxGrid(scIdx, :);
 
         end
 
-        function H = estimatePilots(obj, RxSignal)
-            % Логическая переменная типа сигнала
-                isFBMC = strcmp(obj.Sig.WaveformType, 'FBMC');
-
-            % Получаю частотную сетку 
-                if isFBMC
-                    RxGrid = obj.Sig.toGrid(RxSignal); % [NumFFT x LenFrame]
-                else
-                    % Собираю кадр OFDM
-                    RxFrame = reshape(RxSignal(:), ...
-                        obj.NumFFT + obj.LenCP, obj.LenFrame);
-                end
-
-            % Выделяю активные поднесущие
-                activeIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
-
-            % Переиндексирую пилоты в координаты активной сетки
-                pIdxLocal      = obj.pIdx      - obj.NumGI;
-                pIdxShiftLocal = obj.pIdxShift - obj.NumGI;
-
-            % Хранение оценок H на пилотных символах 
-                NumPilotSyms = length(obj.pilotFlags);
-                H_at_pilot_syms = zeros(obj.NumSC, NumPilotSyms);
-
-            % LS-оценка и интерполяция по частоте
-                for ps = 1 : NumPilotSyms
-                    symIdx = obj.pilotFlags(ps);
-
-                    % Частотный спектр пилотного символа 
-                        if isFBMC
-                            fdSym = RxGrid(:, symIdx);
-                        else
-                            % FFT принятного пилотного символа для OFDM
-                            Sym   = RxFrame(obj.LenCP + 1 : end, symIdx);
-                            fdSym = fftshift( fft(Sym) ) / sqrt(obj.NumFFT);
-                        end
-                        fdAct = fdSym(activeIdx);
-
-                    % Определяю позиции пилотов и переданные значения
-                        startIdx = (ps - 1) * obj.NumPCperSym + 1;
-                        endIdx   =  ps      * obj.NumPCperSym;
-                        txPilots = obj.PilotAmp * ...
-                            obj.PilotSyms(startIdx : endIdx);
-
-                        if ismember(symIdx, obj.PilotNumbersOdd)
-                            pPosLocal = pIdxLocal;
-                        else
-                            pPosLocal = pIdxShiftLocal;
-                        end
-
-                    % LS-оценка на пилотных позициях 
-                        H_LS = fdAct(pPosLocal) ./ txPilots;
-
-                    % Линейная интерполяция по частоте на все NumSC
-                        H_at_pilot_syms(:, ps) = interp1( ...
-                            pPosLocal, H_LS, 1:obj.NumSC, ...
-                            'linear', 'extrap').';
-                end
-
-            % Интерполяция по времени 
-                H = interp1( ...
-                    obj.pilotFlags, H_at_pilot_syms.', 1:obj.LenFrame, ...
-                    'linear', 'extrap').';
-        end
-
-        function H = estimatePilotsGrid(obj, RxGrid)
+        function H = estimatePilots(obj, RxGrid)
             
             % Индексы активных поднесущих
                 activeIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
@@ -261,7 +153,7 @@ classdef ClassChEstimator < handle
         function H = estimateIdeal(obj, ICP)
             % Параметры
                 N           = obj.NumFFT;
-                M           = obj.Sig.OverlapFactor;
+                M           = obj.OverlapFactor;
                 pathGains   = ICP.PathGains;
                 Coeff       = ICP.ChannelFiltCoeff;
                 D           = ICP.FilterDelay;
@@ -273,11 +165,16 @@ classdef ClassChEstimator < handle
             % сигнала)
                 symIdx = 1:obj.LenFrame;
 
-                if strcmp(obj.Sig.WaveformType, 'FBMC')
+                if strcmp(obj.WaveformType, 'FBMC')
+
                     symCenterSample = (symIdx - 1) * N + M*N/2 + 1;
+
                 else
+
                     symCenterSample = (symIdx - 1) * (N + obj.LenCP) + obj.LenCP + N/2;
+
                 end
+                
                 gainSampleIdx = min(round(symCenterSample) + D, numSamples);
 
                 L = min(FilterLen, N);
@@ -295,31 +192,6 @@ classdef ClassChEstimator < handle
                     Hfull = fftshift(fft(cir));
                     H(:, m) = Hfull(scIdx);
                 end
-            
-            
-            % % Индексы активных поднесущих 
-            %     scIdx     = obj.NumGI + 1 : N - obj.NumGI;
-            %     scFreqIdx = (scIdx - (N/2 + 1)).';
-            % 
-            % % Частотный отклик лучей
-            %     pathFreqResponse = exp(-1j * 2*pi* (scFreqIdx*pathDelays) / N);
-            % 
-            % % Центр каждого символа во времени 
-            %     symIndicies = 1:obj.LenFrame;
-            %     if strcmp(obj.Sig.WaveformType, 'FBMC')
-            %         symCenterSample = (symIndicies - 1) * N + M*N/2;
-            %     else
-            %         symCenterSample = (symIndicies - 1) * (N + obj.LenCP) ...
-            %             + obj.LenCP + N/2;
-            %     end
-            %     gainSampleIdx = min(round(symCenterSample) + filterDelay, numSamples);
-            % 
-            % % Сборка H по символам [numSC x LenFrame]
-            %     H = zeros(obj.NumSC, obj.LenFrame);
-            %     for m = 1 : obj.LenFrame
-            %         gainSnapshot = pathGains(gainSampleIdx(m), :).';
-            %         H(:, m) = pathFreqResponse * gainSnapshot;
-            %     end
         end
     end
 end

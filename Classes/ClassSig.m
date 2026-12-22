@@ -33,7 +33,7 @@ classdef ClassSig < handle
         % Общая длина FBMC-кадра в отсчетах: (K + M - 1) * NumFFT
         FrameLenSamples; 
         % Полка собственной интерференции фильтра
-        SelfInterfVar = [];  
+        SelfInterfVar = 0;  
     end
     methods
         function obj = ClassSig(Params, LogLanguage) % Конструктор
@@ -69,9 +69,13 @@ classdef ClassSig < handle
             % Генерация пилотных символов через m-последовательность
                 NumBits4PC = Sig.NumBits4PC;
                 LenMLseq   = 2^10 - 1;
+
                 while LenMLseq < NumBits4PC
+
                     LenMLseq = ( LenMLseq + 1 ) * 2 - 1;
+
                 end
+
                 mseq          = mlseq( LenMLseq );
                 PilotBits     = ( mseq( 1 : NumBits4PC ) + 1 ) / 2;
                 obj.PilotSyms = qammod( PilotBits, obj.PilotModOrder, ...
@@ -104,12 +108,10 @@ classdef ClassSig < handle
                     obj.FrameLenSamples = ...
                         (obj.LenFrame + obj.OverlapFactor - 1) * obj.NumFFT;
 
-                    if ~obj.isTransparent
+                    if ~obj.isTransparent && Sig.AccountSelfInterf
                         obj.SelfInterfVar = obj.calibrateSelfInterf();
-                        if ~Sig.AccountSelfInterf
-                            obj.SelfInterfVar = 0;
-                        end
                     end
+                    
                 else
                     obj.OverlapFactor   = 1;
                     obj.PrototypeFilter = '';
@@ -117,66 +119,50 @@ classdef ClassSig < handle
                     obj.FrameLenSamples = (obj.NumFFT + obj.LenCP) * obj.LenFrame;
                 end
         end
+        
         function OutData = StepTx(obj, InData)
+
             if obj.isTransparent
                 OutData = InData;
                 return
             end
             
-            % Формирование спекта - это общая часть у OFDM и FBMC
+            % Формирование ресурсной сетки
                 Spectrum = obj.buildSpectrum(InData); % [NumFFT, LenFrame]
 
-            % Разветвление на тип сигнала 
-                if strcmp(obj.WaveformType, 'FBMC')
-                    OutData = obj.assembleFBMCFrame(Spectrum);
-                else
-                    OutData = obj.assembleOFDMFrame(Spectrum);
+            % Формирование временного сигнала
+                switch obj.WaveformType
+                    case 'OFDM'
+
+                        OutData = obj.assembleOFDMFrame(Spectrum);
+
+                    case 'FBMC'
+
+                        OutData = obj.assembleFBMCFrame(Spectrum);
+
+                    otherwise
+                        
+                        error('Неизвестный тип сигнала: %s', ...
+                            obj.WaveformType);
                 end
         end
 
-        function [OutData, NoiseVar] = StepRx(obj, InData, NoiseVarIn, H, ...
-                NormFreqOffset)
-            if obj.isTransparent
-                OutData = InData;
-                return
-            end
-
-            % H - оценка канала на поднесущих данных [NumSC x LenFrame]
-            % Если не передается, то H = 1
-                if nargin < 4 || isempty(H)
-                    H = ones(obj.NumSC, obj.LenFrame);
-                end
-                if nargin < 5 || isempty(NormFreqOffset)
-                    NormFreqOffset = 0;
-                end
-
-            % Демодуляция принятого сигнала
-                GridFD = obj.toGrid(InData);
-
-            % Эквализация FBMC
-             if strcmp(obj.WaveformType, 'FBMC')
-
-                scIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
-
-                GridFD(scIdx, :) = GridFD(scIdx, :) ./ H;
-
-                NoiseVarIn = NoiseVarIn ./ (abs(H).^2) ...
-                    + obj.SelfInterfVar;
-             end 
-
-             % Компенсация фазового поворота
-                GridFD = obj.compensateDoppler(GridFD, NormFreqOffset);
-
-             % Извлечение данных
-                [OutData, NoiseVar] = obj.extractDataFromGrid(GridFD, NoiseVarIn);
-        end
 
         % Перевод временного сигнала в частотную сетку [NumFFT x LenFrame]
-            function GridFD = toGrid(obj, InData)
-                if strcmp(obj.WaveformType, 'FBMC')
-                    GridFD = obj.fbmcToGrid(InData);
-                else
-                    GridFD = obj.ofdmToGrid(InData);
+            function GridFD = StepRx(obj, InData)
+                switch obj.WaveformType
+                    case 'OFDM'
+
+                        GridFD = obj.ofdmToGrid(InData);
+
+                    case 'FBMC'
+
+                        GridFD = obj.fbmcToGrid(InData);
+
+                    otherwise
+
+                        error('Неизвестный тип сигнала: %s', ...
+                            obj.WaveformType);
                 end
             end
 
@@ -216,7 +202,6 @@ classdef ClassSig < handle
                 NoiseVar  = zeros( size( RxDataSyms ) );
     
                 Pntr     = 1;
-                pFlagIdx = 1;
     
                 for symIdx = 1 : obj.LenFrame
                     fdSym = GridFD(:, symIdx);
@@ -235,7 +220,6 @@ classdef ClassSig < handle
                         NoiseVar(Pntr : Pntr + obj.CutNumDCperSym - 1) = ...
                             NoiseVarIn(dataIdx - obj.NumGI, symIdx) / obj.DataAmpOnPilotSym^2;
     
-                        pFlagIdx = pFlagIdx + 1;
                         Pntr = Pntr + obj.CutNumDCperSym; 
                     else
                         scIdxs = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;

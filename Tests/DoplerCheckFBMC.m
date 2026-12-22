@@ -75,7 +75,7 @@ addpath(fullfile(ProjectRoot, 'Functions'));
         RxSignal = TxSignal .* DopplerRotation;
 
         % Демодуляция
-        RxGrid = Sig.toGrid(RxSignal);
+        RxGrid = Sig.StepRx(RxSignal);
         RxSymbol = RxGrid(SubcarrierIdx, ActiveSymbol);
 
         % Амплитуда и фаща принятого символа

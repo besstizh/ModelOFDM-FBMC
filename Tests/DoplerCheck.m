@@ -64,7 +64,7 @@ addpath(fullfile(ProjectRoot, 'Functions'));
     RxSignal = TxSignal .* DopplerRotation;
 
 % Прием 
-    RxGrid = Sig.toGrid(RxSignal); % этот дружок возвращает полную сетку!
+    RxGrid = Sig.StepRx(RxSignal); % этот дружок возвращает полную сетку!
 
     SubcarrierIdx = Sig.NumGI + ActiveSubcarrier;
 
@@ -192,110 +192,27 @@ addpath(fullfile(ProjectRoot, 'Functions'));
 
 fprintf('Максимальная ошибка компенсации: %.4e\n', MaxError);
 
-%% Проверка интеграции компенсации в StepRx
+%% Проверка извлечения информационных символов
 
-H = ones(Sig.NumSC, Sig.LenFrame);
+    NoiseVarIn = zeros(Sig.NumSC, Sig.LenFrame);
 
-NoiseVarIn = zeros(Sig.NumSC, Sig.LenFrame);
+    [RxData, ~] = Sig.extractDataFromGrid( ...
+        RxGridCompMethod, NoiseVarIn);
 
-[RxData, ~] = Sig.StepRx(RxSignal, NoiseVarIn, H, NormFreqOffset);
+    % Восстановление размерности ресурсной сетки
+    RxDataGrid = reshape(RxData, Sig.NumSC, Sig.LenFrame);
 
-% Восстановление размерности ресурсной сетки
-RxDataGrid = reshape(RxData, Sig.NumSC, Sig.LenFrame);
+    % Эталонный результат
+    scIdx = Sig.NumGI + 1 : Sig.NumFFT - Sig.NumGI;
 
-% Эталонный результат
-scIdx = Sig.NumGI + 1 : Sig.NumFFT - Sig.NumGI;
+    ReferenceGrid = RxGridCompCenter(scIdx, :);
 
-ReferenceGrid = RxGridCompCenter(scIdx, :);
+    % Сопоставление результатов
+    MaxErrorExtract = max(abs( ...
+        RxDataGrid - ReferenceGrid), [], 'all');
 
-% Сравнение
-MaxErrorStepRx = max(abs(RxDataGrid - ReferenceGrid), [], 'all');
-
-fprintf('Максимальная ошибка StepRx: %.4e\n', MaxErrorStepRx);
-
-% %% Аналитический расчет межчастотной интерфеерцнии
-% 
-% % Определить относительные индексы всех поднесущих
-% % Рассчитать теоретические коэффициенты интерференции
-% % Извелчь экспериментальные коэффициенты
-% % Сопоставить результаты
-% % Рассчитать суммарную мощность интерференции 
-% 
-%     SubcarrierOffsets = (1:N).' - SubcarrierIdx;
-%     FreqDifference = NormFreqOffset - SubcarrierOffsets;
-% 
-%     InterferenceTheory = abs( ...
-%         sinc(FreqDifference) ./ ...
-%         sinc(FreqDifference / N));
-% 
-% % Эксперимент 
-%     InterferenceModel = abs(RxGridCompCenter(:, 1));
-% 
-%     InterferenceError = abs(InterferenceTheory - InterferenceModel);
-% 
-%     MaxError = max(InterferenceError);
-% 
-%     fprintf('Максимальная ошибка: %.4e\n', MaxError);
-% 
-%     SelectedRange = abs(SubcarrierOffsets) <= 5;
-% 
-%     ResultsICI = table( ...
-%         SubcarrierOffsets(SelectedRange), ...
-%         InterferenceTheory(SelectedRange), ...
-%         InterferenceModel(SelectedRange), ...
-%         InterferenceError(SelectedRange), ...
-%         'VariableNames', ...
-%         {'Offset', 'Theory', 'Model', 'Error'});
-% 
-%     disp(ResultsICI);
-% 
-% % Визуализация распределения многочастотной интерференции
-% 
-%     PlotRange = abs(SubcarrierOffsets) <= 20;
-% 
-%     figure;
-% 
-%     stem(SubcarrierOffsets(PlotRange), ...
-%         20*log10(InterferenceTheory(PlotRange)), ...
-%         'b', 'LineWidth', 1.2, ...
-%         'Marker', 'none', 'BaseValue', -65);
-% 
-%     hold on;
-% 
-%     plot(SubcarrierOffsets(PlotRange), ...
-%         20*log10(InterferenceModel(PlotRange)), ...
-%         'ro', 'LineWidth', 1.2);
-% 
-%     grid on;
-% 
-%     xlabel('Относительный номер поднесущей');
-%     ylabel('Уровень, дБ');
-% 
-%     title('Межчастотная интерференция OFDM');
-% 
-%     legend('Теоретический расчет', ...
-%            'Моделирование');
-% 
-%     xlim([-20 20]);
-%     ylim([-65 5]);
-
-%% Проверка разделенного приемного тракта
-
-    % Демодуляция
-    TestGrid = Sig.toGrid(RxSignal);
-
-    % Компенсация Доплера
-    TestGrid = Sig.compensateDoppler(TestGrid, NormFreqOffset);
-
-    % Извлечение информационных символов
-    [TestData, TestNoiseVar] = ...
-        Sig.extractDataFromGrid(TestGrid, NoiseVarIn);
-
-    % Сравнение с существующим StepRx
-    MaxErrorSeparated = max(abs(TestData - RxData), [], 'all');
-
-    fprintf('Ошибка разделенного тракта: %.4e\n', ...
-        MaxErrorSeparated);
+    fprintf('Ошибка извлечения символов: %.4e\n', ...
+        MaxErrorExtract);
 
 %% Проверка эквалайзера
 
@@ -307,7 +224,7 @@ fprintf('Максимальная ошибка StepRx: %.4e\n', MaxErrorStepRx);
     Eq = ClassEqualizer(Params, Objs, 'Russian');
 
     % Исходная ресурсная сетка
-    OriginalGrid = Sig.toGrid(TxSignal);
+    OriginalGrid = Sig.StepRx(TxSignal);
 
     % Искусственная передаточная характеристика
     H = 0.5 * exp(1j*pi/4) * ones(Sig.NumSC, Sig.LenFrame);
@@ -324,7 +241,7 @@ fprintf('Максимальная ошибка StepRx: %.4e\n', MaxErrorStepRx);
 
     % Эквализация
     [EqualizedGrid, NoiseVarOut] = ...
-        Eq.StepGrid(DistortedGrid, H, NoiseVarIn);
+        Eq.Step(DistortedGrid, H, NoiseVarIn);
 
     % Проверка результатов
     MaxErrorEq = max(abs(EqualizedGrid - OriginalGrid), [], 'all');
