@@ -74,10 +74,41 @@ classdef ClassEqualizer < handle
                 OutData = OutData(:).';
  
             % Дисперсия шума после эквализации
-            % После FFT дисперсия умножается на NumFFT (уже не умножвется)
             % После деления на H делится на |H|^2
                 NoiseVar = ...
                     NoiseVar  ./ (abs(H).^2);
+        end
+
+        function [OutGrid, NoiseVarOut] = StepGrid(obj, InGrid, H, NoiseVarIn)
+            
+            % Инициализация выходной сетки
+                OutGrid = InGrid;
+
+            % Формирование матрицы дисперсии шума
+                if isscalar(NoiseVarIn)
+                    NoiseVarOut = NoiseVarIn * ones(obj.NumSC, obj.LenFrame);
+                else
+                    NoiseVarOut = NoiseVarIn;
+                end
+
+            % Отключенная эквализация
+                if obj.isTransparent
+                    return;
+                end
+
+            % Индексы активных поднесущих 
+                scIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
+
+            % Эквализация
+                switch obj.Type
+                    case 'ZF'
+                        OutGrid(scIdx, :) = InGrid(scIdx, :) ./ H;
+
+                        NoiseVarOut = NoiseVarOut ./ abs(H).^2;
+
+                    otherwise
+                        error('Неизвестный тип эквалайзера: %s', obj.Type);
+                end
         end
     end
 end

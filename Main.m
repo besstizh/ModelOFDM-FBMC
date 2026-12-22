@@ -28,7 +28,9 @@ function Main(FirstParamsNum, Step4ParamsNum, LogLanguage)
         FunctionsDir = fullfile(ProjectRoot, 'Functions');
         SetupsDir    = fullfile(ProjectRoot, 'Setups', 'Active');
         ResultsDir   = fullfile(ProjectRoot, 'Results');
+        PlotsDir     = fullfile(ProjectRoot, 'Plots');
 
+        addpath(PlotsDir);
         addpath(ClassesDir);
         addpath(FunctionsDir);
 
@@ -150,62 +152,132 @@ function Objs = LoopFun(inObjs, Ruler, WorkerNum)
 
     % Цикл по количеству кадров
         for k = 1:Ruler.OneWorkerNumOneIterFrames(WorkerNum)
-            % Передатчик
-                % Генерирование полезных данных
-                    Frame.TxData       = Objs.Source.Step();
-                % Кодирование кодом, исправляющим ошибки
-                    Frame.TxEncData    = Objs.Encoder.StepTx(Frame.TxData);
-                % Перемешивание полезных данных
-                    Frame.TxIntData    = Objs.Interleaver.StepTx( ...
-                        Frame.TxEncData);
-                % Отображение на модуляционные символы
-                    Frame.TxModSymbols = Objs.Mapper.StepTx( ...
-                        Frame.TxIntData);
-                % Генерирование сигнала
-                    Frame.TxSignal     = Objs.Sig.StepTx( ...
-                        Frame.TxModSymbols);
-                % Расчет PAPR
-                    Objs.Stat.CalcPAPR(Frame.TxSignal);
+
+            % Генерирование полезных данных
+                Frame.TxData       = Objs.Source.Step();
+
+            % Кодирование кодом, исправляющим ошибки
+                Frame.TxEncData    = Objs.Encoder.StepTx(Frame.TxData);
+
+            % Перемешивание полезных данных
+                Frame.TxIntData    = Objs.Interleaver.StepTx( ...
+                    Frame.TxEncData);
+
+            % Отображение на модуляционные символы
+                Frame.TxModSymbols = Objs.Mapper.StepTx( ...
+                    Frame.TxIntData);
+
+            % Генерирование сигнала
+                Frame.TxSignal     = Objs.Sig.StepTx( ...
+                    Frame.TxModSymbols);
+
+            % Расчет PAPR
+                Objs.Stat.CalcPAPR(Frame.TxSignal);
 
             % Канал
                 [Frame.RxSignal, InstChannelParams] = Objs.Channel.Step(...
                     Frame.TxSignal, Ruler.h2dB);
-                
-            % Оценка канала и эквалайзер
-                if strcmp(Objs.Channel.Type, 'Fading')
-                    Frame.H = Objs.ChEstimator.Step(...
-                        Frame.RxSignal, InstChannelParams);
 
-                    if strcmp(Objs.Sig.WaveformType, 'FBMC')
-                        % FBMC экализация на частотной сетке внурти StepRx
-                            Frame.EqSignal = Frame.RxSignal;
-                            InstChannelParams.NoiseVar = ...
-                                InstChannelParams.NoiseVar * ...
-                                ones(Objs.Sig.NumSC, Objs.Sig.LenFrame);
-                    else
-                        % OFDM эквализация во временной области
-                            [Frame.EqSignal, InstChannelParams.NoiseVar]  = ...
-                                Objs.Equalizer.Step(           ...
-                                    Frame.RxSignal, Frame.H,   ...
-                                    InstChannelParams.NoiseVar ...
-                                );
-                    end
-                else
-                    Frame.EqSignal = Frame.RxSignal;
-                    Frame.H = ones(Objs.Sig.NumSC, Objs.Sig.LenFrame);
-                    InstChannelParams.NoiseVar = InstChannelParams.NoiseVar * ...
-                        ones(Objs.Sig.NumSC, Objs.Sig.LenFrame);
+            % Демодуляция сигнала
+                Frame.RxGrid = Objs.Sig.toGrid(Frame.RxSignal);
+
+            % Компенсация фазового поворота
+                NormFreqOffset = Objs.Channel.NormFreqOffset;
+
+                if Objs.Channel.isTransparent
+                    NormFreqOffset = 0;
                 end
 
-            % Приёмник
-                % Извлечение модуляционных символов
-                    [Frame.RxModSymbols, InstChannelParams.NoiseVar] = ...
-                        Objs.Sig.StepRx(Frame.EqSignal, ...
-                        InstChannelParams.NoiseVar, Frame.H, ...
-                        Objs.Channel.NormFreqOffset);
-                % Демодуляция
-                    Frame.RxIntData    = Objs.Mapper.StepRx( ...
-                        Frame.RxModSymbols, InstChannelParams);
+                Frame.RxGrid = Objs.Sig.compensateDoppler( ...
+                    Frame.RxGrid, NormFreqOffset);
+
+            % Оценка канала
+                if strcmp(Objs.Channel.Type, 'Fading') && ...
+                        ~Objs.Channel.isTransparent
+                    
+                    % Инициализация параметров для генийной оценки 
+                    if strcmp(Objs.ChEstimator.Type, 'Genie') && ...
+                            ~Objs.ChEstimator.isTransparent
+                    
+                        InstChannelParams.TxGrid = ...
+                            Objs.Sig.toGrid(InstChannelParams.TxSignal);
+
+                        InstChannelParams.FadedGrid = ...
+                            Objs.Sig.toGrid(InstChannelParams.FadedGrid);
+
+                        InstChannelParams.FadedGrid = ...
+                            Objs.Sig.compensateDoppler( ...
+                                InstChannelParams.FadedGrid, ...
+                                NormFreqOffset);
+                    end
+
+                    Frame.H = Objs.ChEstimator.StepGrid( ...
+                        Frame.RxGrid, InstChannelParams);
+
+                else
+
+                    Frame.H = ones(Objs.Sig.NumSC, Objs.Sig.LenFrame);
+
+                end
+
+            % Эквализация 
+                [Frame.EqGrid, NoiseVarGrid] = ...
+                    Objs.Equalizer.StepGrid( ...
+                        Frame.RxGrid, ...
+                        Frame.H, ...
+                        InstChannelParams.NoiseVar);
+
+            % Учет собственной интерференции
+                if strcmp(Objs.Sig.WaveformType, 'FBMC')
+                
+                    NoiseVarGrid = NoiseVarGrid + Objs.Sig.SelfInterfVar; 
+
+                end
+
+            % Извлечение информаиционных символов
+                [Frame.RxModSymbols, InstChannelParams.NoiseVar] = ...
+                    Objs.Sig.extractDataFromGrid( ...
+                        Frame.EqGrid, NoiseVarGrid);
+
+            % Деммапирование
+                Frame.RxIntData = Objs.Mapper.StepRx( ...
+                    Frame.RxModSymbols, InstChannelParams);
+                
+            % % Оценка канала и эквалайзер
+            %     if strcmp(Objs.Channel.Type, 'Fading')
+            %         Frame.H = Objs.ChEstimator.Step(...
+            %             Frame.RxSignal, InstChannelParams);
+            % 
+            %         if strcmp(Objs.Sig.WaveformType, 'FBMC')
+            %             % FBMC экализация на частотной сетке внурти StepRx
+            %                 Frame.EqSignal = Frame.RxSignal;
+            %                 InstChannelParams.NoiseVar = ...
+            %                     InstChannelParams.NoiseVar * ...
+            %                     ones(Objs.Sig.NumSC, Objs.Sig.LenFrame);
+            %         else
+            %             % OFDM эквализация во временной области
+            %                 [Frame.EqSignal, InstChannelParams.NoiseVar]  = ...
+            %                     Objs.Equalizer.Step(           ...
+            %                         Frame.RxSignal, Frame.H,   ...
+            %                         InstChannelParams.NoiseVar ...
+            %                     );
+            %         end
+            %     else
+            %         Frame.EqSignal = Frame.RxSignal;
+            %         Frame.H = ones(Objs.Sig.NumSC, Objs.Sig.LenFrame);
+            %         InstChannelParams.NoiseVar = InstChannelParams.NoiseVar * ...
+            %             ones(Objs.Sig.NumSC, Objs.Sig.LenFrame);
+            %     end
+            % 
+            % % Приёмник
+            %     % Извлечение модуляционных символов
+            %         [Frame.RxModSymbols, InstChannelParams.NoiseVar] = ...
+            %             Objs.Sig.StepRx(Frame.EqSignal, ...
+            %             InstChannelParams.NoiseVar, Frame.H, ...
+            %             Objs.Channel.NormFreqOffset);
+            %     % Демодуляция
+            %         Frame.RxIntData    = Objs.Mapper.StepRx( ...
+            %             Frame.RxModSymbols, InstChannelParams);
                 % Обратное перемешивание
                     Frame.RxEncData    = Objs.Interleaver.StepRx( ...
                         Frame.RxIntData);

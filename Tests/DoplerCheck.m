@@ -279,3 +279,59 @@ fprintf('Максимальная ошибка StepRx: %.4e\n', MaxErrorStepRx);
 %     xlim([-20 20]);
 %     ylim([-65 5]);
 
+%% Проверка разделенного приемного тракта
+
+    % Демодуляция
+    TestGrid = Sig.toGrid(RxSignal);
+
+    % Компенсация Доплера
+    TestGrid = Sig.compensateDoppler(TestGrid, NormFreqOffset);
+
+    % Извлечение информационных символов
+    [TestData, TestNoiseVar] = ...
+        Sig.extractDataFromGrid(TestGrid, NoiseVarIn);
+
+    % Сравнение с существующим StepRx
+    MaxErrorSeparated = max(abs(TestData - RxData), [], 'all');
+
+    fprintf('Ошибка разделенного тракта: %.4e\n', ...
+        MaxErrorSeparated);
+
+%% Проверка эквалайзера
+
+    Params.Equalizer.isTransparent = false;
+    Params.Equalizer.Type = 'ZF';
+
+    Objs.Sig = Sig;
+
+    Eq = ClassEqualizer(Params, Objs, 'Russian');
+
+    % Исходная ресурсная сетка
+    OriginalGrid = Sig.toGrid(TxSignal);
+
+    % Искусственная передаточная характеристика
+    H = 0.5 * exp(1j*pi/4) * ones(Sig.NumSC, Sig.LenFrame);
+
+    % Дисперсия шума
+    NoiseVarIn = 0.01;
+
+    % Внесение искажений
+    DistortedGrid = OriginalGrid;
+
+    scIdx = Sig.NumGI + 1 : Sig.NumFFT - Sig.NumGI;
+
+    DistortedGrid(scIdx, :) = OriginalGrid(scIdx, :) .* H;
+
+    % Эквализация
+    [EqualizedGrid, NoiseVarOut] = ...
+        Eq.StepGrid(DistortedGrid, H, NoiseVarIn);
+
+    % Проверка результатов
+    MaxErrorEq = max(abs(EqualizedGrid - OriginalGrid), [], 'all');
+
+    fprintf('Ошибка эквализации: %.4e\n', MaxErrorEq);
+
+    fprintf('Входная дисперсия шума: %.4f\n', NoiseVarIn);
+
+    fprintf('Выходная дисперсия шума: %.4f\n', ...
+        mean(NoiseVarOut, 'all'));

@@ -63,6 +63,38 @@ classdef ClassChEstimator < handle
                     error('Недопустимое значение ChEstimator.Type: %s', obj.Type);
             end                  
         end
+
+        function H = StepGrid(obj, RxGrid, InstChannelParams)
+            % Если отключена
+                if obj.isTransparent
+
+                    H = ones(obj.NumSC, obj.LenFrame);
+                    return;
+
+                end
+
+            % Выбор алгоритма оценки канала
+                switch obj.Type
+                    case 'Ideal'
+
+                        H = obj.estimateIdeal(InstChannelParams);
+
+                    case 'Genie'
+
+                        H = obj.estimateGenieGrid( ...
+                            InstChannelParams.FadedGrid, ...
+                            InstChannelParams.TxGrid);
+
+                    case 'Pilots'
+
+                        H = obj.estimatePilotsGrid(RxGrid);
+
+                    otherwise
+                        error('Неизвестный метод оценки канала: %s', ...
+                            obj.Type);
+
+                end
+        end
     end
 
     methods (Access = private)
@@ -94,6 +126,16 @@ classdef ClassChEstimator < handle
 
                 H(:, symIdx) = fdFaded(scIdxs) ./ fdTx(scIdxs);
             end
+        end
+
+        function H = estimateGenieGrid(obj, FadeGrid, TxGrid)
+
+            % Индексы активных поднесущих
+                scIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
+
+            % Оценка передаточной характеристики
+                H = FadeGrid(scIdx, :) ./ TxGrid(scIdx, :);
+
         end
 
         function H = estimatePilots(obj, RxSignal)
@@ -159,6 +201,61 @@ classdef ClassChEstimator < handle
                 H = interp1( ...
                     obj.pilotFlags, H_at_pilot_syms.', 1:obj.LenFrame, ...
                     'linear', 'extrap').';
+        end
+
+        function H = estimatePilotsGrid(obj, RxGrid)
+            
+            % Индексы активных поднесущих
+                activeIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
+
+            % Выделение активности части ресурсной сетки
+                ActiveGrid = RxGrid(activeIdx, :);
+
+            % Локальные индексы пилотных поднесущих
+                pIdxLocal      = obj.pIdx      - obj.NumGI;
+                pIdxShiftLocal = obj.pIdxShift - obj.NumGI;
+
+            % Количество символов содержащих пилоты
+                NumPilotSyms = length(obj.pilotFlags);
+
+            % Оценка канала в символах с пилотами 
+                H_at_pilot_syms = zeros(obj.NumSC, NumPilotSyms);
+
+                for ps = 1:NumPilotSyms
+                    
+                    symIdx = obj.pilotFlags(ps);
+
+                    % Индексы переданных пилотных символов
+                    startIdx = (ps - 1)*obj.NumPCperSym + 1;
+                    endIdx   = ps * obj.NumPCperSym;
+
+                    % Переданные пилоты
+                    txPilots = obj.PilotAmp * ...
+                        obj.PilotSyms(startIdx:endIdx);
+
+                    % Определение положения пилотов
+                    if ismember(symIdx, obj.PilotNumbersOdd)
+                        pPosLocal = pIdxLocal;
+                    else
+                        pPosLocal = pIdxShiftLocal;
+                    end
+
+                    % Принятые пилоты
+                    rxPilots = ActiveGrid(pPosLocal, symIdx);
+
+                    % LS-оценка
+                    H_LS = rxPilots ./ txPilots(:);
+
+                    % Интерполяция по частоте
+                    H_at_pilot_syms(:, ps) = interp1( ...
+                        pPosLocal, H_LS, 1:obj.NumSC, ...
+                        'linear', 'extrap');
+                end
+
+            % Интерполяция по времени
+            H = interp1( ...
+                obj.pilotFlags, H_at_pilot_syms.', ...
+                1:obj.LenFrame, 'linear', 'extrap').';
         end
 
         function H = estimateIdeal(obj, ICP)

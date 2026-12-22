@@ -29,10 +29,22 @@ classdef ClassStat < handle
                 obj.NumErBits   = obj.NumErBits   + Buf;
                 obj.NumErFrames = obj.NumErFrames + sign(Buf);
         end
-        function CalcPAPR(obj, txFrameSignal)
-            % Пик-фактор временного сигнала кадра, дБ
-                pwr = abs(txFrameSignal(:).^2);
-                obj.PAPRs(end+1) = 10*log10(max(pwr) / mean(pwr));
+        function CalcPAPR(obj, TxSignal)
+
+            % Мгновенная мощность сигнала
+                Power = abs(TxSignal(:)).^2;
+
+            % Пиковая мощность
+                PeakPower = max(Power);
+
+            % Средняя мощность
+                MeanPower = mean(Power);
+
+            % Пик-фактор кадра, дБ
+                PAPR = 10*log10(PeakPower / MeanPower);
+
+            % Накопление статистики
+                obj.PAPRs(end+1, 1) = PAPR;
         end
         function Reset(obj)
             obj.NumTrBits   =  0;

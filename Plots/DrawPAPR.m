@@ -38,18 +38,38 @@ function DrawPAPR(DirName)
         hold on; grid on;
         PlotNames = cell(0);
 
-        for k = 1 : length(Names)
-            % Загрузка результатов 
-                load([DirName, '\', Names{k}, '.mat'], 'Res');
-                fprintf('%s: %d кадров\n', Names{k}, numel(Res.PAPRs));
-            % Пропуск файлов, где PAPR нет 
-                if ~isfield(Res, 'PAPRs') || isempty(Res.PAPRs)
-                    continue;
-                end
-            % CCDF: P(PAPR > PAPRo)
-                [F, x] = ecdf(Res.PAPRs(:));
-                plot(x, 1 - F);
-                PlotNames{end+1} = Names{k}; %#ok<AGROW>
+        for k = 1:length(Names)
+        
+            FileName = fullfile(DirName, [Names{k}, '.mat']);
+        
+            Data = load(FileName, 'Res');
+        
+            if ~isfield(Data, 'Res') || ...
+               ~isfield(Data.Res, 'PAPRs') || ...
+               isempty(Data.Res.PAPRs)
+                continue
+            end
+        
+            PAPR = Data.Res.PAPRs(:);
+        
+            if any(~isfinite(PAPR))
+                warning('Некорректные значения PAPR в %s', Names{k});
+                continue
+            end
+        
+            fprintf('%s: %d кадров\n', Names{k}, numel(PAPR));
+        
+            [F, x] = ecdf(PAPR);
+        
+            CCDF = 1 - F;
+        
+            ValidIdx = CCDF > 0;
+        
+            stairs(ax, x(ValidIdx), CCDF(ValidIdx), ...
+                'LineWidth', 1.5);
+        
+            PlotNames{end+1} = Names{k};
+        
         end
 
         if isempty(PlotNames)

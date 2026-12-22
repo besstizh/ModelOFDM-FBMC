@@ -3,8 +3,13 @@ function DrawBERAndFER(DirName)
 % Функция прорисовки кривых вероятности битовой и кадровой ошибок
 
     % Директория, из которой будут взяты результаты
+        ProjectRoot = fileparts(fileparts(mfilename('fullpath')));
+        ResultsDir = fullfile(ProjectRoot, 'Results');
+        
         if nargin == 0
-            DirName = 'Results';
+            DirName = ResultsDir;
+        else
+            DirName = fullfile(ResultsDir, DirName);
         end
 
     % Получим информацию о содержимом директории
@@ -45,7 +50,7 @@ function DrawBERAndFER(DirName)
         % Цикл по всем уже известным файлам
             for k = 1:length(Names)
                 % Загрузка результатов
-                    load([DirName, '\', Names{k}, '.mat'], 'Res');
+                    load(fullfile(DirName, [Names{k}, '.mat']), 'Res');
                 % Прорисовка без затирания старых рисунков    
                     figure(f{1});
                         hold on;

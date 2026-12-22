@@ -150,29 +150,24 @@ classdef ClassSig < handle
                     NormFreqOffset = 0;
                 end
 
-            % Разветвление на тип сигнала 
-             if strcmp(obj.WaveformType, 'FBMC')
-                 GridFD = obj.fbmcToGrid(InData);
+            % Демодуляция принятого сигнала
+                GridFD = obj.toGrid(InData);
 
-                 % Поканальная эквализация на сетке 
-                 % Так как у FBMC нет ЦП, то эквализация выполняется на
-                 % сетке после fmbcToGrid, а не во временной области
-                 %
-                 % Первое тестирование: 
-                 % Если H = 1, то AWGN меняться не должен
-                 scIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
-                 GridFD(scIdx, :) = GridFD(scIdx, :) ./ H;
-                 % fprintf('SelfInterfVar = %.4g  (%.1f dB)\n', obj.SelfInterfVar, 10*log10(obj.SelfInterfVar));
-                 NoiseVarIn       = NoiseVarIn ./ (abs(H).^2) + obj.SelfInterfVar;
-             else
-                 GridFD = obj.ofdmToGrid(InData);
-                 % У OFDM эквализация выполнена до StepRx
+            % Эквализация FBMC
+             if strcmp(obj.WaveformType, 'FBMC')
+
+                scIdx = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
+
+                GridFD(scIdx, :) = GridFD(scIdx, :) ./ H;
+
+                NoiseVarIn = NoiseVarIn ./ (abs(H).^2) ...
+                    + obj.SelfInterfVar;
              end 
 
              % Компенсация фазового поворота
                 GridFD = obj.compensateDoppler(GridFD, NormFreqOffset);
 
-             % Общая для FBMC, OFDM часть
+             % Извлечение данных
                 [OutData, NoiseVar] = obj.extractDataFromGrid(GridFD, NoiseVarIn);
         end
 
@@ -210,6 +205,49 @@ classdef ClassSig < handle
                 % Компенсация фазового поворота
                 GridFD = GridFD .* exp(-1j * Phase);
 
+            end
+            
+        % Извлечение данных и пилотов из частотной сетки 
+            function [OutData, NoiseVar] = extractDataFromGrid(obj, GridFD, NoiseVarIn)
+                % Выделение памяти 
+                NumDCperFrame = obj.CutNumDCperSym * length(obj.pilotFlags) + ...
+                                obj.NumSC * (obj.LenFrame - length(obj.pilotFlags));
+                RxDataSyms    = zeros(NumDCperFrame, 1);
+                NoiseVar  = zeros( size( RxDataSyms ) );
+    
+                Pntr     = 1;
+                pFlagIdx = 1;
+    
+                for symIdx = 1 : obj.LenFrame
+                    fdSym = GridFD(:, symIdx);
+    
+                    if ismember(symIdx, obj.pilotFlags)
+                        allIdx   = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
+    
+                        if ismember(symIdx, obj.PilotNumbersOdd)
+                            dataIdx = setdiff(allIdx, obj.pIdx);
+                        else
+                            dataIdx = setdiff(allIdx, obj.pIdxShift);
+                        end
+    
+                        RxDataSyms(Pntr : Pntr + obj.CutNumDCperSym - 1) = ...
+                            fdSym(dataIdx) / obj.DataAmpOnPilotSym;
+                        NoiseVar(Pntr : Pntr + obj.CutNumDCperSym - 1) = ...
+                            NoiseVarIn(dataIdx - obj.NumGI, symIdx) / obj.DataAmpOnPilotSym^2;
+    
+                        pFlagIdx = pFlagIdx + 1;
+                        Pntr = Pntr + obj.CutNumDCperSym; 
+                    else
+                        scIdxs = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
+                        RxDataSyms(Pntr : Pntr + obj.NumSC - 1) = fdSym(scIdxs);
+                        NoiseVar(Pntr : Pntr + obj.NumSC - 1) = ...
+                            NoiseVarIn(:, symIdx);                    
+    
+                        Pntr = Pntr + obj.NumSC; 
+                    end
+                end
+    
+                OutData = RxDataSyms;
             end
     end
 
@@ -433,49 +471,6 @@ classdef ClassSig < handle
                     idx      = dc_long + (-N/2 : N/2 - 1) * M;
                     GridFD(:, symIdx) = fdLong(idx);
             end
-        end
-
-        function [OutData, NoiseVar] = extractDataFromGrid(obj, GridFD, NoiseVarIn)
-        % Извлечение данных и пилотов из частотной сетки 
-            % Выделение памяти 
-            NumDCperFrame = obj.CutNumDCperSym * length(obj.pilotFlags) + ...
-                            obj.NumSC * (obj.LenFrame - length(obj.pilotFlags));
-            RxDataSyms    = zeros(NumDCperFrame, 1);
-            NoiseVar  = zeros( size( RxDataSyms ) );
-
-            Pntr     = 1;
-            pFlagIdx = 1;
-
-            for symIdx = 1 : obj.LenFrame
-                fdSym = GridFD(:, symIdx);
-
-                if ismember(symIdx, obj.pilotFlags)
-                    allIdx   = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
-
-                    if ismember(symIdx, obj.PilotNumbersOdd)
-                        dataIdx = setdiff(allIdx, obj.pIdx);
-                    else
-                        dataIdx = setdiff(allIdx, obj.pIdxShift);
-                    end
-
-                    RxDataSyms(Pntr : Pntr + obj.CutNumDCperSym - 1) = ...
-                        fdSym(dataIdx) / obj.DataAmpOnPilotSym;
-                    NoiseVar(Pntr : Pntr + obj.CutNumDCperSym - 1) = ...
-                        NoiseVarIn(dataIdx - obj.NumGI, symIdx) / obj.DataAmpOnPilotSym^2;
-
-                    pFlagIdx = pFlagIdx + 1;
-                    Pntr = Pntr + obj.CutNumDCperSym; 
-                else
-                    scIdxs = obj.NumGI + 1 : obj.NumFFT - obj.NumGI;
-                    RxDataSyms(Pntr : Pntr + obj.NumSC - 1) = fdSym(scIdxs);
-                    NoiseVar(Pntr : Pntr + obj.NumSC - 1) = ...
-                        NoiseVarIn(:, symIdx);                    
-
-                    Pntr = Pntr + obj.NumSC; 
-                end
-            end
-
-            OutData = RxDataSyms;
         end
     end     % Конец блока methods (private)
 end
