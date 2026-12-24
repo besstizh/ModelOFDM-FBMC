@@ -1,95 +1,58 @@
 clear; clc; close all;
 
+ProjectRoot = fileparts(fileparts(mfilename('fullpath')));
+addpath(fullfile(ProjectRoot, 'Functions'));
+
 % Исходные параметры
     NumFFT = 2048;
-    OverlapFactor = 4;
 
-
-    PrototypeFilterCoeffs = [9.9945009538109997e-01   1.0388638995811135e+00 ... 
-                            6.3067598389499646e-01  -1.9859948552284550e-02 ...  
-                            1.6902739486466482e-02  -1.8514078900190342e-02 ... 
-                            -1.4977271876228807e-01  3.7481695189771126e-03 ...  
-                            1.0787049013006936e-03   3.2499628026708355e-03 ...  
-                            8.8782472392610369e-03];
-    PrototypeFilterName = '\gamma = 2, МКПК = 0.04';
-
-    TimeOffsets = -3 : 3;
-    FreqOffsets = -5 : 5;
+    FilterName = 'g2_L16';
 
     NormFreqOffset = 0.1;
 
-% Восстановление формирующего импульса
-    L = OverlapFactor * NumFFT;
-    Center = PrototypeFilterCoeffs(1);
-    OneSided = PrototypeFilterCoeffs(2:end);
+    % Диапазон отображаемых частотных сдвигов
+    MaxFreqOffset = 5;
 
-    % Формирование спектра
-    H = [fliplr(OneSided), Center, OneSided];
-    Lpad = L/2 - length(OneSided);
-    Spectrum = [zeros(1, Lpad), H, zeros(1, Lpad - 1)];
-    
-    % Восстановление импульса 
-    g = ifft(ifftshift(Spectrum));
-
-    % Центрирование импульса
-    g = fftshift(g);
-
-    % Нормировка энергии 
-    g = g(:) / norm(g);
-
-    % Номера отсчетов относительно центра импульса
-    n = (-L/2 : L/2 - 1).';
+% Формирование импульса
+    Filter = GetPrototypeFilter(FilterName);
+    g = BuildPrototypeFilter(Filter, NumFFT);
+    PulseLength = numel(g);
+    n = (-PulseLength/2 : PulseLength/2 - 1).';
 
 % Визуализация формирующего импульса
     figure;
     plot(n/NumFFT, real(g), 'LineWidth', 1.5);
     grid on; hold on;
     yline(0,'k--'); xline(0, 'k--');
+
     xlabel('Нормированное время, t/T');
     ylabel('g(t)');
-    title(['Формирующий импульс', PrototypeFilterName]);
-    xlim([-OverlapFactor/2 OverlapFactor/2]);
-    xticks(-OverlapFactor/2 : 0.5 : OverlapFactor/2);
 
-%$ Расчет матрицы коэффициентов корреляции
-    NumTimeOffsets = length(TimeOffsets);
-    NumFreqOffsets = length(FreqOffsets);
+    title(['Формирующий импульс', Filter.Name], 'Interpreter', 'none');
 
-    CorrelationMatrix = complex( zeros( NumFreqOffsets, NumTimeOffsets) );
+    xlim([-Filter.OverlapFactor/2 Filter.OverlapFactor/2]);
+    xticks(-Filter.OverlapFactor/2 : 0.5 : Filter.OverlapFactor/2);
 
-    for timeIdx = 1 : NumTimeOffsets
-        q = TimeOffsets(timeIdx);
-        TimeShift = q * NumFFT;
-        
-        ShiftedPulse = zeros(L, 1);
+% Расчет матрицы коэффициентов корреляции
+    [CorrelationMatrix, FreqOffsets, TimeOffsets] = ...
+        CalculateCorrelationMatrix(g, NumFFT, NormFreqOffset);
 
-        if abs(TimeShift) >= L
-            continue
-        end
+% Расчет характеристик интерференции
+    Metrics = CalculateInterferenceMetrics( ...
+        CorrelationMatrix, FreqOffsets, TimeOffsets);
 
-        if TimeShift >= 0
-            ShiftedPulse(1 + TimeShift : end) = g(1:end-TimeShift);
-        else
-            ShiftedPulse(1 : end+TimeShift) = g(1 - TimeShift:end);
-        end
+% Вывод матрицы модулей коэффициентов корреляции
+    SelectedIdx = find(abs(FreqOffsets) <= MaxFreqOffset);
 
-        for freqIdx = 1 : NumFreqOffsets
-            p = FreqOffsets(freqIdx);
-            FreqShift = exp(-1j*2*pi*(p - NormFreqOffset) * n/NumFFT);
-
-            CorrelationMatrix(freqIdx, timeIdx) = ...
-                sum(g .* conj(ShiftedPulse) .* FreqShift);
-        end
-    end
-
-%% Вывод матрицы коэффициентов корреляции 
     AbsCorrelationMatrix = abs(CorrelationMatrix);
+
     fprintf('\nМатрица модулей коэффициентов корреляции\n\n');
+
     fprintf('%8s', 'p\q');
     fprintf('%10d', TimeOffsets);
     fprintf('\n');
 
-    for j = NumFreqOffsets:-1:1
+    for j = flip(SelectedIdx(:).')
 
         fprintf('%8d', FreqOffsets(j));
         fprintf('%10.5f', AbsCorrelationMatrix(j,:));
@@ -97,45 +60,42 @@ clear; clc; close all;
 
     end
 
-%% Расчет суммарных характеристик корреляции 
+% Вывод характеристик формирующего импульса
+    fprintf('\nХарактеристики формирующего импульса\n');
+    fprintf('--------------------------------------------------\n');
 
-% Определение положения центрального элемента
-    CenterTimeIdx = find(TimeOffsets == 0);
-    CenterFreqIdx = find(FreqOffsets == 0);
+    fprintf('Формирующий импульс:              %s\n', ...
+        Filter.Name);
 
-% Амплитуда полезной составляющей 
-    SignalAmplitude = AbsCorrelationMatrix(CenterFreqIdx, CenterTimeIdx);
+    fprintf('Коэффициент перекрытия:           %d\n', ...
+        Filter.OverlapFactor);
 
-% Мощность полезной составляющей 
-    SignalPower = SignalAmplitude^2;
+    fprintf('Нормированное смещение частоты:   %.4f\n', ...
+        NormFreqOffset);
 
-% Исключение полезной составляющей
-    InterferenceMatrix = AbsCorrelationMatrix;
-    InterferenceMatrix(CenterFreqIdx, CenterTimeIdx) = 0;
+    fprintf('Амплитуда полезной составляющей:  %.8f\n', ...
+        Metrics.SignalAmplitude);
 
-% Максимальный модуль коэффициента парциальной корреляции 
-    MaxCorrelation = max(InterferenceMatrix, [], 'all');
+    fprintf('Мощность полезной составляющей:   %.8f\n', ...
+        Metrics.SignalPower);
 
-% Сумма модулей коэффициентов корреляции
-    SumCorrelation = sum(InterferenceMatrix, 'all');
+    fprintf('МКПК:                             %.8f\n', ...
+        Metrics.MaxCorrelation);
 
-% Суммарная мощность интерференции
-    InterferencePower = sum(InterferenceMatrix.^2, 'all');
+    fprintf('Сумма модулей коэффициентов:      %.8f\n', ...
+        Metrics.SumCorrelation);
 
-% Отношение сигнал/интерференция
-    SIR = 10 * log10(SignalPower / InterferencePower);
+    fprintf('Мощность ISI:                     %.8f\n', ...
+        Metrics.ISIPower);
 
-%% Вывод суммарных характеристик 
+    fprintf('Мощность ICI:                     %.8f\n', ...
+        Metrics.ICIPower);
 
-fprintf('\nХарактеристики формирующего импульса\n');
-fprintf('--------------------------------------------------\n');
+    fprintf('Мощность интерференции:           %.8f\n', ...
+        Metrics.InterferencePower);
 
-fprintf('Нормированное смещение частоты:    %.4f\n', NormFreqOffset);
-fprintf('Амплитуда полезной составляющей:   %.8f\n', SignalAmplitude);
-fprintf('Мощность полезной составляющей:    %.8f\n', SignalPower);
-fprintf('МКПК:                              %.8f\n', MaxCorrelation);
-fprintf('Сумма модулей коэффициентов:       %.8f\n', SumCorrelation);
-fprintf('Мощность интерференции:            %.8f\n', InterferencePower);
-fprintf('SIR:                               %.4f дБ\n', SIR);
+    fprintf('SIR:                              %.4f дБ\n', ...
+        Metrics.SIRdB);
 
-fprintf('--------------------------------------------------\n');
+    fprintf('--------------------------------------------------\n');
+
