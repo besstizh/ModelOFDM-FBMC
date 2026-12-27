@@ -29,7 +29,7 @@ function [MaxLevel, MaxFreq, LobeLevels, LobeFreqs] = ...
 
     if ~any(Idx)
         MaxLevel = NaN;
-        MaxFrrq  = NaN;
+        MaxFreq  = NaN;
         return;
     end
 
